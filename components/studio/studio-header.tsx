@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Cpu, Loader2, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useStudioStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -77,6 +78,7 @@ export function StudioHeader() {
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle className="scale-[0.9]" />
             <EnginePill />
             {hasDataset && (
               <Button variant="ghost" size="sm" onClick={() => setConfirmOpen(true)}>

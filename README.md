@@ -40,6 +40,9 @@ backend, tidak ada unggahan data ke server.
   - **Paket lengkap** (13 file): 9 file di atas + `laporan_model.pdf`,
     `prediksi_data_uji.csv`, `riwayat_prediksi.csv`, `model.joblib`.
 - 📱 **Responsif** — teruji di desktop & mobile, keyboard, reduced-motion.
+- 🌗 **Tema Terang / Gelap / Sistem** — tombol tema di header; `Sistem` mengikuti
+  `prefers-color-scheme` perangkat, warna teks/kontras menyesuaikan; pilihan disimpan
+  lokal (`localStorage`, key `automl-studio-theme`), anti flash, reload mengingat pilihan.
 - 🌐 **Static export** — hasil build `out/` bisa di-host di mana saja
   (GitHub Pages, Netlify, Vercel, S3, …).
 
