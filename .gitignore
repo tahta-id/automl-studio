@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+dist/
+*.log
+.DS_Store
+
+# TypeScript
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment
+.env
+.env.local
+.env*.local
+
+# Local Python venv (tests only; app itself needs no backend)
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Artefak sementara pengujian / generate
+.tmp-*/
+.tmp-e2e/
+.tmp-gen/
+.tmp-projects/
+.tmp-playwright/

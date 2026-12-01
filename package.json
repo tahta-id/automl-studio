@@ -1,0 +1,40 @@
+{
+  "name": "automl-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AutoML Studio - latih model machine learning tanpa coding, langsung di browser.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/fix-export-segments.cjs",
+    "start": "node scripts/serve_static.cjs",
+    "serve": "node scripts/serve_static.cjs",
+    "typecheck": "tsc --noEmit",
+    "test:core": ".venv\\Scripts\\python.exe scripts\\test_core.py"
+  },
+  "dependencies": {
+    "clsx": "2.1.1",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.9",
+    "jszip": "3.10.2",
+    "lucide-react": "1.84.0",
+    "next": "16.4.6",
+    "papaparse": "5.7.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "read-excel-file": "9.3.20",
+    "recharts": "3.11.3",
+    "sonner": "2.0.8",
+    "tailwind-merge": "3.7.2",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/papaparse": "5.5.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "autoprefixer": "10.4.21",
+    "postcss": "^8.5.34",
+    "tailwindcss": "3.4.17",
+    "typescript": "5.9.3"
+  }
+}

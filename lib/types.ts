@@ -1,0 +1,175 @@
+export type TaskType = "classification" | "regression";
+
+export type ColumnKind = "numeric" | "categorical" | "datetime" | "empty";
+
+export type CellValue = string | number | boolean | null;
+
+export interface ColumnMeta {
+  name: string;
+  kind: ColumnKind;
+  missing: number;
+  unique: number;
+  sampleValues: string[];
+  min?: number;
+  max?: number;
+  mean?: number;
+  median?: number;
+  topValues?: string[];
+  isLikelyId?: boolean;
+  isConstant?: boolean;
+  highCardinality?: boolean;
+  uniqueRatio: number;
+}
+
+export interface Dataset {
+  fileName: string;
+  source: "csv" | "excel" | "sample";
+  columns: string[];
+  rows: CellValue[][];
+  meta: ColumnMeta[];
+  rowCount: number;
+  warnings: string[];
+}
+
+export interface DatasetConfig {
+  target: string;
+  task: TaskType;
+  features: string[];
+  testSize: number;
+  cvFolds: number;
+  optimize: boolean;
+  algorithms: string[];
+}
+
+export interface ClassDistributionItem {
+  label: string;
+  count: number;
+}
+
+export interface DatasetInfo {
+  rows: number;
+  trainRows: number;
+  testRows: number;
+  featureCount: number;
+  classes?: string[];
+  classDistribution?: ClassDistributionItem[];
+}
+
+export interface PreprocessingInfo {
+  numeric: string[];
+  categorical: string[];
+  dropped: string[];
+  missingFilled: number;
+  encodedFeatures: number;
+  scaled: boolean;
+  notes: string[];
+}
+
+export interface FeatureImportanceItem {
+  name: string;
+  value: number;
+}
+
+export interface ModelMetrics {
+  accuracy?: number | null;
+  precision?: number | null;
+  recall?: number | null;
+  f1?: number | null;
+  rocAuc?: number | null;
+  r2?: number | null;
+  rmse?: number | null;
+  mae?: number | null;
+  mape?: number | null;
+  cvScore?: number | null;
+  cvStd?: number | null;
+}
+
+export interface ConfusionMatrixData {
+  labels: string[];
+  matrix: number[][];
+}
+
+export interface PredictionPoint {
+  actual: string | number;
+  predicted: string | number;
+  probability?: number | null;
+}
+
+export interface ModelResult {
+  key: string;
+  name: string;
+  description: string;
+  color: string;
+  metrics: ModelMetrics;
+  trainSeconds: number;
+  error?: string;
+  confusionMatrix?: ConfusionMatrixData | null;
+  predictions?: PredictionPoint[];
+  featureImportance?: FeatureImportanceItem[];
+  hyperparameters?: Record<string, unknown>;
+  algorithmFamily?: string;
+}
+
+export interface TrainingReport {
+  task: TaskType;
+  target: string;
+  features: string[];
+  models: ModelResult[];
+  bestKey: string;
+  datasetInfo: DatasetInfo;
+  preprocessing: PreprocessingInfo;
+  durationSeconds: number;
+  warnings: string[];
+  testPreview: PredictionPoint[];
+  modelSizeKb?: number;
+}
+
+export interface ClassProbability {
+  label: string;
+  probability: number;
+}
+
+export interface PredictionResult {
+  task: TaskType;
+  value: string | number;
+  probabilities?: ClassProbability[];
+  confidence?: number;
+}
+
+export interface ManualPrediction {
+  id: string;
+  createdAt: string;
+  values: Record<string, string>;
+  result: PredictionResult;
+}
+
+export type TrainingStage =
+  | "idle"
+  | "loading-engine"
+  | "loading-packages"
+  | "preparing"
+  | "training"
+  | "finalizing"
+  | "done"
+  | "error"
+  | "cancelled";
+
+export interface TrainingProgress {
+  stage: TrainingStage;
+  message: string;
+  currentModel?: string;
+  completed: number;
+  total: number;
+}
+
+export interface LoadedSample {
+  id: string;
+  name: string;
+  description: string;
+  file: string;
+  target: string;
+  task: TaskType;
+  icon: "flower" | "ship" | "receipt";
+  rows: string;
+  features: string;
+}
