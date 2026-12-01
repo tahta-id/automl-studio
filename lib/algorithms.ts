@@ -74,6 +74,15 @@ export const CLASSIFICATION_ALGORITHMS: AlgorithmSpec[] = [
     color: "#14b8a6",
     category: "probabilistic",
   },
+  {
+    key: "extra_trees",
+    name: "Extra Trees",
+    shortName: "ET",
+    family: "Ensemble",
+    description: "Banyak pohon dengan pembagian acak. Cepat, tahan noise, dan kuat untuk data tabular.",
+    color: "#0d9488",
+    category: "ensemble",
+  },
 ];
 
 export const REGRESSION_ALGORITHMS: AlgorithmSpec[] = [
@@ -96,6 +105,24 @@ export const REGRESSION_ALGORITHMS: AlgorithmSpec[] = [
     category: "linear",
   },
   {
+    key: "lasso",
+    name: "Lasso Regression",
+    shortName: "Lasso",
+    family: "Linear model",
+    description: "Regresi linear dengan L1 regularisasi; membantu seleksi fitur dengan koefisien nol.",
+    color: "#06b6d4",
+    category: "linear",
+  },
+  {
+    key: "elastic_net",
+    name: "ElasticNet Regression",
+    shortName: "ElasticNet",
+    family: "Linear model",
+    description: "Kombinasi L1 + L2 regularisasi; tahan multikolinearitas dan seleksi fitur.",
+    color: "#14b8a6",
+    category: "linear",
+  },
+  {
     key: "decision_tree_regressor",
     name: "Decision Tree Regressor",
     shortName: "Tree",
@@ -111,6 +138,15 @@ export const REGRESSION_ALGORITHMS: AlgorithmSpec[] = [
     family: "Ensemble",
     description: "Rata-rata dari banyak pohon regresi. Tangguh untuk data tabular.",
     color: "#10b981",
+    category: "ensemble",
+  },
+  {
+    key: "extra_trees_regressor",
+    name: "Extra Trees Regressor",
+    shortName: "ET",
+    family: "Ensemble",
+    description: "Banyak pohon regresi dengan pembagian acak. Tahan noise dan kuat pada data tabular.",
+    color: "#0d9488",
     category: "ensemble",
   },
   {
@@ -153,7 +189,13 @@ export function algorithmByKey(key: string): AlgorithmSpec | undefined {
 }
 
 export function defaultAlgorithmKeys(task: TaskType): string[] {
+  const recommendedExtra = new Set(["extra_trees", "lasso", "elastic_net", "extra_trees_regressor"]);
   return algorithmsForTask(task)
-    .filter((algorithm) => algorithm.key !== "svm" && algorithm.key !== "svr")
+    .filter(
+      (algorithm) =>
+        algorithm.key !== "svm" &&
+        algorithm.key !== "svr" &&
+        !recommendedExtra.has(algorithm.key),
+    )
     .map((algorithm) => algorithm.key);
 }

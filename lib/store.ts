@@ -17,6 +17,7 @@ import {
   detectTask,
   type SuggestedConfig,
 } from "./data";
+import { detectQualityWarnings } from "./quality";
 import {
   algorithmsForTask,
   defaultAlgorithmKeys,
@@ -219,7 +220,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
     if (config.features.length === 0) {
       warnings.push("Pilih minimal satu fitur agar model bisa dilatih.");
     }
-    return warnings;
+    warnings.push(...detectQualityWarnings(dataset, config));
+    return Array.from(new Set(warnings));
   };
 
   return {

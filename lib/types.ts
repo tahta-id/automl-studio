@@ -76,12 +76,40 @@ export interface ModelMetrics {
   recall?: number | null;
   f1?: number | null;
   rocAuc?: number | null;
+  prAuc?: number | null;
+  brierScore?: number | null;
+  calibration?: CalibrationBin[] | null;
+  classMetrics?: ClassMetric[] | null;
+  trainScore?: number | null;
+  testScore?: number | null;
+  baselineScore?: number | null;
+  classImbalance?: number | null;
+  overfitGap?: number | null;
+  stability?: number | null;
+  isOverfit?: boolean;
+  overfitWarning?: string | null;
+  metricReason?: string;
   r2?: number | null;
   rmse?: number | null;
   mae?: number | null;
   mape?: number | null;
   cvScore?: number | null;
   cvStd?: number | null;
+}
+
+export interface CalibrationBin {
+  bin: string;
+  count: number;
+  avgConfidence: number | null;
+  accuracy: number | null;
+}
+
+export interface ClassMetric {
+  label: string;
+  precision: number | null;
+  recall: number | null;
+  f1: number | null;
+  support: number;
 }
 
 export interface ConfusionMatrixData {

@@ -506,6 +506,12 @@ export function ResultsStep() {
         </div>
       </div>
 
+      {best.metrics.metricReason && (
+        <p className="rounded-xl border border-ink-200/70 bg-white/60 px-4 py-2.5 text-[11px] leading-relaxed text-ink-500">
+          {best.metrics.metricReason}
+        </p>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {task === "classification" ? (
           <>
@@ -531,6 +537,56 @@ export function ResultsStep() {
           </>
         )}
       </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Skor train" value={formatMetric(best.metrics.trainScore ?? null, task)} hint="Sebelum menyimpulkan kualitas" />
+        <MetricCard label="Baseline" value={formatMetric(best.metrics.baselineScore ?? null, task)} hint="Pembanding paling sederhana" />
+        <MetricCard
+          label="Overfit gap"
+          value={formatMetric(best.metrics.overfitGap ?? null, task)}
+          hint={best.metrics.isOverfit ? "Gap besar; sederhanakan/regularisasi" : "Semakin kecil semakin baik"}
+          highlight={best.metrics.isOverfit}
+        />
+        <MetricCard label="Stabilitas CV" value={formatMetric(best.metrics.stability ?? null, task)} hint="CV − data uji" />
+        {task === "classification" ? (
+          <>
+            <MetricCard label="PR-AUC" value={best.metrics.prAuc !== null && best.metrics.prAuc !== undefined ? formatNumber(best.metrics.prAuc, 4) : "—"} hint="Biner; baik saat imbalance" />
+            <MetricCard label="Brier score" value={best.metrics.brierScore !== null && best.metrics.brierScore !== undefined ? formatNumber(best.metrics.brierScore, 4) : "—"} hint="Kalibrasi; kecil lebih baik" />
+            <MetricCard label="CV ± std" value={`${formatMetric(best.metrics.cvScore, task)} ± ${formatNumber(best.metrics.cvStd, 4)}`} hint="Mean ± simpangan CV" />
+            <MetricCard label="Class imbalance" value={best.metrics.classImbalance !== null && best.metrics.classImbalance !== undefined ? `${formatNumber(best.metrics.classImbalance, 1)}:1` : "—"} hint="Rasio kelas terbesar/terkecil" />
+          </>
+        ) : (
+          <MetricCard label="CV ± std" value={`${formatMetric(best.metrics.cvScore, task)} ± ${formatNumber(best.metrics.cvStd, 4)}`} hint="Mean ± simpangan CV" />
+        )}
+      </div>
+
+      {best.metrics.overfitWarning && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          {best.metrics.overfitWarning}
+        </div>
+      )}
+
+      {(best.metrics.classMetrics?.length ?? 0) > 0 && (
+        <section className="surface p-4">
+          <p className="text-sm font-extrabold text-ink-900">Metrik per kelas</p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="table-clean w-full">
+              <thead><tr><th>Kelas</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr></thead>
+              <tbody>
+                {best.metrics.classMetrics!.map((item) => (
+                  <tr key={item.label}>
+                    <td className="font-semibold">{item.label}</td>
+                    <td>{formatPercent(item.precision)}</td>
+                    <td>{formatPercent(item.recall)}</td>
+                    <td>{formatPercent(item.f1)}</td>
+                    <td>{item.support}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
         <ChartCard

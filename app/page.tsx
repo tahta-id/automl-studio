@@ -49,7 +49,7 @@ const FEATURES = [
   },
   {
     icon: Brain,
-    title: "14 algoritma sekaligus",
+    title: "18 algoritma sekaligus",
     description:
       "Bandingkan model linear, pohon keputusan, ensemble, SVM, hingga KNN dalam satu kali klik.",
     accent: "bg-amber-50 text-amber-600 ring-amber-100",
@@ -360,7 +360,7 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-5 max-w-xl text-pretty text-[15px] leading-[1.75] text-ink-500 sm:text-base">
-                Upload CSV atau Excel, bandingkan <strong className="font-semibold text-ink-700">14 algoritma</strong>{" "}
+                Upload CSV atau Excel, bandingkan <strong className="font-semibold text-ink-700">18 algoritma</strong>{" "}
                 machine learning, lalu prediksi, unduh kode Python, dan ekspor laporan PDF.
                 Semuanya berjalan di browser — data tidak ke mana-mana.
               </p>
@@ -405,7 +405,7 @@ export default function HomePage() {
         <section className="border-y border-ink-200/70 bg-white/50">
           <div className="container-page grid grid-cols-2 divide-x divide-ink-200/70 sm:grid-cols-4">
             {[
-              { icon: Boxes, value: "14", label: "algoritma siap pakai" },
+              { icon: Boxes, value: "18", label: "algoritma siap pakai" },
               { icon: Gauge, value: "5", label: "langkah mudah" },
               { icon: ShieldCheck, value: "100%", label: "diproses lokal" },
               { icon: Download, value: "4", label: "format ekspor" },

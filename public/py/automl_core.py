@@ -24,6 +24,8 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import (
+    ExtraTreesClassifier,
+    ExtraTreesRegressor,
     HistGradientBoostingClassifier,
     HistGradientBoostingRegressor,
     RandomForestClassifier,
@@ -31,15 +33,18 @@ from sklearn.ensemble import (
 )
 from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
-from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
+from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
+    average_precision_score,
+    brier_score_loss,
     confusion_matrix,
     f1_score,
     mean_absolute_error,
     mean_absolute_percentage_error,
     mean_squared_error,
     precision_score,
+    precision_recall_fscore_support,
     r2_score,
     recall_score,
     roc_auc_score,
@@ -69,10 +74,14 @@ MODEL_NAMES = {
     "svm": "Support Vector Machine",
     "knn": "K-Nearest Neighbors",
     "naive_bayes": "Naive Bayes",
+    "extra_trees": "Extra Trees",
     "linear_regression": "Linear Regression",
     "ridge": "Ridge Regression",
+    "lasso": "Lasso Regression",
+    "elastic_net": "ElasticNet Regression",
     "decision_tree_regressor": "Decision Tree Regressor",
     "random_forest_regressor": "Random Forest Regressor",
+    "extra_trees_regressor": "Extra Trees Regressor",
     "hist_gradient_boosting_regressor": "Gradient Boosting Regressor",
     "svr": "Support Vector Regressor",
     "knn_regressor": "K-Nearest Neighbors Regressor",
@@ -91,6 +100,8 @@ HYPERPARAM_KEYS = {
     "kernel",
     "solver",
     "max_leaf_nodes",
+    "l1_ratio",
+    "selection",
 }
 
 
@@ -247,12 +258,29 @@ def _make_estimator(key, task, n_train, balance, params=None):
         return KNeighborsClassifier(**base)
     if key == "naive_bayes":
         return GaussianNB(**params)
+    if key == "extra_trees":
+        base = {
+            "n_estimators": _rf_estimators(n_train),
+            "max_depth": None,
+            "min_samples_leaf": 1,
+            "class_weight": "balanced" if balance else None,
+        }
+        base.update(params)
+        return ExtraTreesClassifier(random_state=RANDOM_STATE, n_jobs=1, **base)
     if key == "linear_regression":
         return LinearRegression(**params)
     if key == "ridge":
         base = {"alpha": 1.0}
         base.update(params)
         return Ridge(**base)
+    if key == "lasso":
+        base = {"alpha": 0.001, "max_iter": 10000, "selection": "cyclic"}
+        base.update(params)
+        return Lasso(random_state=RANDOM_STATE, **base)
+    if key == "elastic_net":
+        base = {"alpha": 0.001, "l1_ratio": 0.5, "max_iter": 10000, "selection": "cyclic"}
+        base.update(params)
+        return ElasticNet(random_state=RANDOM_STATE, **base)
     if key == "decision_tree_regressor":
         return DecisionTreeRegressor(random_state=RANDOM_STATE, **params)
     if key == "random_forest_regressor":
@@ -263,6 +291,14 @@ def _make_estimator(key, task, n_train, balance, params=None):
         }
         base.update(params)
         return RandomForestRegressor(random_state=RANDOM_STATE, n_jobs=1, **base)
+    if key == "extra_trees_regressor":
+        base = {
+            "n_estimators": _rf_estimators(n_train),
+            "max_depth": None,
+            "min_samples_leaf": 1,
+        }
+        base.update(params)
+        return ExtraTreesRegressor(random_state=RANDOM_STATE, n_jobs=1, **base)
     if key == "hist_gradient_boosting_regressor":
         base = {
             "max_iter": 180 if n_train <= 20000 else 120,
@@ -309,6 +345,10 @@ def _grid_for(key, n_train):
         },
         "svm": {"model__C": [0.5, 2.0, 10.0]},
         "knn": {"model__n_neighbors": [3, 5, 9]},
+        "extra_trees": {
+            "model__max_depth": [None, 14],
+            "model__min_samples_leaf": [1, 4],
+        },
         "decision_tree_regressor": {
             "model__max_depth": [None, 6, 12],
             "model__min_samples_leaf": [1, 4],
@@ -323,6 +363,12 @@ def _grid_for(key, n_train):
         },
         "svr": {"model__C": [0.5, 2.0, 10.0]},
         "knn_regressor": {"model__n_neighbors": [3, 5, 9]},
+        "lasso": {"model__alpha": [0.0001, 0.001, 0.01, 0.1]},
+        "elastic_net": {"model__alpha": [0.0001, 0.001, 0.01], "model__l1_ratio": [0.2, 0.5, 0.8]},
+        "extra_trees_regressor": {
+            "model__max_depth": [None, 14],
+            "model__min_samples_leaf": [1, 4],
+        },
     }
     grid = grids.get(key)
     if not grid:
@@ -417,13 +463,17 @@ def _feature_importance(pipeline, X_test, y_test, task):
         return []
 
 
-def _classification_metrics(y_test, predictions, probabilities, labels):
+def _classification_metrics(y_test, predictions, probabilities, labels, class_names=None):
     metrics = {
         "accuracy": _round(accuracy_score(y_test, predictions)),
         "precision": _round(precision_score(y_test, predictions, average="weighted", zero_division=0)),
         "recall": _round(recall_score(y_test, predictions, average="weighted", zero_division=0)),
         "f1": _round(f1_score(y_test, predictions, average="weighted", zero_division=0)),
         "rocAuc": None,
+        "prAuc": None,
+        "brierScore": None,
+        "calibration": [],
+        "classMetrics": _class_metrics(y_test, predictions, labels, class_names),
     }
     if probabilities is not None:
         try:
@@ -446,11 +496,64 @@ def _classification_metrics(y_test, predictions, probabilities, labels):
                     )
         except Exception:
             metrics["rocAuc"] = None
+        try:
+            unique_classes = np.unique(y_test)
+            if len(unique_classes) == 2:
+                positive_scores = np.asarray(probabilities[:, 1], dtype=float)
+                metrics["prAuc"] = _round(average_precision_score(y_test, positive_scores))
+                metrics["brierScore"] = _round(brier_score_loss(y_test, positive_scores))
+                metrics["calibration"] = _calibration_bins(y_test, positive_scores)
+        except Exception:
+            metrics["prAuc"] = None
+            metrics["brierScore"] = None
+            metrics["calibration"] = []
     conf = confusion_matrix(y_test, predictions, labels=labels)
     return metrics, {
         "labels": [_label(label) for label in labels],
         "matrix": conf.tolist(),
     }
+
+
+def _calibration_bins(y_true, probabilities, bins=10):
+    y_true = np.asarray(y_true)
+    probabilities = np.asarray(probabilities, dtype=float)
+    out = []
+    edges = np.linspace(0.0, 1.0, bins + 1)
+    for index in range(bins):
+        low, high = edges[index], edges[index + 1]
+        mask = (probabilities >= low) & (probabilities < high if index < bins - 1 else probabilities <= high)
+        count = int(mask.sum())
+        if count == 0:
+            continue
+        out.append(
+            {
+                "bin": f"{low:.1f}-{high:.1f}",
+                "count": count,
+                "avgConfidence": _round(float(probabilities[mask].mean())),
+                "accuracy": _round(float(y_true[mask].mean())),
+            }
+        )
+    return out
+
+
+def _class_metrics(y_test, predictions, labels, class_names=None):
+    precision, recall, f1, support = precision_recall_fscore_support(
+        y_test,
+        predictions,
+        labels=labels,
+        zero_division=0,
+    )
+    names = list(class_names) if class_names is not None else labels
+    return [
+        {
+            "label": _label(names[index]) if index < len(names) else _label(labels[index]),
+            "precision": _round(precision[index]),
+            "recall": _round(recall[index]),
+            "f1": _round(f1[index]),
+            "support": int(support[index]),
+        }
+        for index in range(len(labels))
+    ]
 
 
 def _regression_metrics(y_test, predictions):
@@ -872,7 +975,7 @@ def train_model(model_key):
                 probabilities = None
             labels = list(range(len(STATE["classes"])))
             metrics, confusion = _classification_metrics(
-                y_test, predictions, probabilities, labels
+                y_test, predictions, probabilities, labels, STATE["classes"]
             )
             if confusion is not None:
                 confusion["labels"] = list(STATE["classes"])
@@ -890,6 +993,36 @@ def train_model(model_key):
 
         metrics["cvScore"] = cv_score
         metrics["cvStd"] = cv_std
+
+        train_predictions = pipe.predict(X_train)
+        if task == "classification":
+            train_score = _round(accuracy_score(y_train, train_predictions))
+            test_score = _round(accuracy_score(y_test, predictions))
+            _, counts = np.unique(y_train, return_counts=True)
+            baseline_score = _round(float(counts.max() / len(y_train))) if len(y_train) and len(counts) else None
+            class_imbalance = _round(float(counts.max() / counts.min())) if len(counts) and counts.min() > 0 else None
+            metric_reason = "Model terbaik dipilih dari F1-score weighted pada data uji, dibandingkan dengan model lain pada pembagian data yang sama."
+        else:
+            train_score = _round(r2_score(y_train, train_predictions))
+            test_score = _round(r2_score(y_test, predictions))
+            baseline_score = 0.0
+            class_imbalance = None
+            metric_reason = "Model terbaik dipilih dari R² pada data uji; RMSE/MAE membantu menilai besar kesalahan."
+
+        metrics["trainScore"] = train_score
+        metrics["testScore"] = test_score
+        metrics["baselineScore"] = baseline_score
+        metrics["classImbalance"] = class_imbalance
+        metrics["overfitGap"] = _round(train_score - test_score) if train_score is not None and test_score is not None else None
+        metrics["stability"] = _round(cv_score - test_score) if cv_score is not None and test_score is not None else None
+        metrics["isOverfit"] = bool(metrics["overfitGap"] is not None and metrics["overfitGap"] > 0.1)
+        metrics["overfitWarning"] = (
+            "Kesenjangan train vs uji cukup besar; pertimbangkan regularisasi, lebih banyak data, atau model lebih sederhana."
+            if metrics["isOverfit"]
+            else None
+        )
+        metrics["metricReason"] = metric_reason
+
         elapsed = time.time() - started
         STATE["trained"][model_key] = {
             "pipeline": pipe,

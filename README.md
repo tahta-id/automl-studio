@@ -1,7 +1,7 @@
 # AutoML Studio
 
 **No-code machine learning langsung di browser.** Unggah dataset CSV/XLSX, bandingkan
-14 algoritma klasifikasi & regresi secara otomatis, lakukan prediksi manual, lalu
+18 algoritma klasifikasi & regresi secara otomatis, lakukan prediksi manual, lalu
 unduh **kode Python siap jalan**, **model `.joblib`**, **prediksi CSV**, dan **laporan
 PDF multi-halaman**. Seluruh pemrosesan berjalan di perangkat Anda — tidak ada
 backend, tidak ada unggahan data ke server.
@@ -15,11 +15,12 @@ backend, tidak ada unggahan data ke server.
 - 🔒 **Privasi utama** — data Anda tidak pernah meninggalkan perangkat. Tidak ada
   server, tidak ada telemetry data, tidak ada antrean cloud.
 - 🧠 **AutoML nyata** — mesin scikit-learn (1.8.0) via Pyodide WebAssembly di Web Worker.
-  - Klasifikasi (7 model): Logistic Regression, Decision Tree, Random Forest,
-    Histogram Gradient Boosting, Support Vector Machine, K-Nearest Neighbors, Naive Bayes.
-  - Regresi (7 model): Linear Regression, Ridge, Decision Tree Regressor,
-    Random Forest Regressor, Histogram Gradient Boosting Regressor, SVR,
-    K-Nearest Neighbors Regressor.
+  - Klasifikasi (8 model): Logistic Regression, Decision Tree, Random Forest,
+    Histogram Gradient Boosting, Support Vector Machine, K-Nearest Neighbors, Naive Bayes,
+    Extra Trees.
+  - Regresi (10 model): Linear Regression, Ridge, Lasso Regression, ElasticNet Regression,
+    Decision Tree Regressor, Random Forest Regressor, Extra Trees Regressor,
+    Histogram Gradient Boosting Regressor, SVR, K-Nearest Neighbors Regressor.
 - 🧹 **Preprocessing otomatis** — deteksi tipe kolom, imputasi median/modus,
   one-hot encoding kategori, `StandardScaler`, pembersihan missing value, dan
   penanganan kelas langka.
@@ -34,10 +35,11 @@ backend, tidak ada unggahan data ke server.
 - 📦 **Ekspor lengkap** —
   - **PDF** multi-halaman (sampul, dataset, preprocessing, leaderboard, analisis
     model, evaluasi, prediksi, metodologi, catatan),
-  - **ZIP kode Python** (9 file): `train_model.py`, `predict_model.py`,
+  - **ZIP kode Python** (11 file): `train_model.py`, `predict_model.py`,
     `requirements.txt`, `README.md`, `dataset.csv`, `contoh_input.json`,
     `model_comparison.csv`, `feature_importance.csv`, `hasil_analisis.json`,
-  - **Paket lengkap** (13 file): 9 file di atas + `laporan_model.pdf`,
+    `model_card.md`, `model_manifest.json`,
+  - **Paket lengkap** (15 file): 11 file di atas + `laporan_model.pdf`,
     `prediksi_data_uji.csv`, `riwayat_prediksi.csv`, `model.joblib`.
 - 📱 **Responsif** — teruji di desktop & mobile, keyboard, reduced-motion.
 - 🌗 **Tema Terang / Gelap / Sistem** — tombol tema di header; `Sistem` mengikuti
@@ -122,7 +124,7 @@ app/                  Next.js App Router (landing + /studio)
 components/           UI (landing, studio, ui primitives)
 lib/
   automl_core...      (di public/py) mesin ML Python
-  algorithms.ts       katalog 14 algoritma
+  algorithms.ts       katalog 18 algoritma
   data.ts             parsing CSV/XLSX, inferensi kolom, rekomendasi konfigurasi
   ml-client.ts        klien worker Pyodide
   store.ts            state Zustand alur kerja

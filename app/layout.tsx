@@ -19,7 +19,7 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "AutoML Studio — Machine Learning Tanpa Coding",
   description:
-    "Latih 14 algoritma machine learning, prediksi manual, unduh kode Python, dan ekspor laporan PDF — semuanya langsung di browser tanpa coding.",
+    "Latih 18 algoritma machine learning, prediksi manual, unduh kode Python, dan ekspor laporan PDF — semuanya langsung di browser tanpa coding.",
   keywords: [
     "AutoML",
     "machine learning",
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "AutoML Studio — Machine Learning Tanpa Coding",
     description:
-      "Upload dataset, bandingkan 14 algoritma, dan dapatkan model terbaik beserta kode Python & laporan PDF.",
+      "Upload dataset, bandingkan 18 algoritma, dan dapatkan model terbaik beserta kode Python & laporan PDF.",
     type: "website",
     locale: "id_ID",
   },

@@ -112,13 +112,15 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import (
+    ExtraTreesClassifier,
+    ExtraTreesRegressor,
     HistGradientBoostingClassifier,
     HistGradientBoostingRegressor,
     RandomForestClassifier,
     RandomForestRegressor,
 )
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
+from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -242,14 +244,27 @@ def make_model(key: str, class_weight):
         return KNeighborsClassifier(**params)
     if key == "naive_bayes":
         return GaussianNB(**params)
+    if key == "extra_trees":
+        return ExtraTreesClassifier(
+            random_state=RANDOM_STATE,
+            n_jobs=-1,
+            class_weight=class_weight,
+            **params,
+        )
     if key == "linear_regression":
         return LinearRegression(**params)
     if key == "ridge":
         return Ridge(**params)
+    if key == "lasso":
+        return Lasso(random_state=RANDOM_STATE, **params)
+    if key == "elastic_net":
+        return ElasticNet(random_state=RANDOM_STATE, **params)
     if key == "decision_tree_regressor":
         return DecisionTreeRegressor(random_state=RANDOM_STATE, **params)
     if key == "random_forest_regressor":
         return RandomForestRegressor(random_state=RANDOM_STATE, n_jobs=-1, **params)
+    if key == "extra_trees_regressor":
+        return ExtraTreesRegressor(random_state=RANDOM_STATE, n_jobs=-1, **params)
     if key == "hist_gradient_boosting_regressor":
         return HistGradientBoostingRegressor(random_state=RANDOM_STATE, **params)
     if key == "svr":
@@ -639,6 +654,9 @@ contoh_input.json       Contoh satu baris input untuk prediksi
 model_comparison.csv    Tabel perbandingan model
 feature_importance.csv  Kontribusi fitur model terbaik
 hasil_analisis.json     Metadata dan metrik lengkap
+model_card.md           Model card: kualitas, batasan, reproducibility
+model_manifest.json     Snapshot konfigurasi + preprocessing + metrik
+README.md               Panduan paket
 \`\`\`
 
 ## Cara menjalankan
@@ -688,7 +706,7 @@ ${
     : `- R²: ${formatNumber(best?.metrics.r2, 4)}
 - RMSE: ${formatNumber(best?.metrics.rmse, 4)}
 - MAE: ${formatNumber(best?.metrics.mae, 4)}
-- MAPE: ${best?.metrics.mape != null ? formatPercent(best.metrics.mape) : "—"}
+- MAPE: ${formatPercent(best?.metrics.mape)}
 - CV score: ${formatMetricSafe(best?.metrics.cvScore, report.task)}`
 }
 
@@ -713,8 +731,15 @@ function buildComparisonCsv(report: TrainingReport): string {
     "status",
     report.task === "classification" ? "f1" : "r2",
     "cv_score",
+    "cv_std",
     "accuracy_or_rmse",
     "roc_auc_or_mae",
+    report.task === "classification" ? "pr_auc" : "mape",
+    "brier_score",
+    "train_score",
+    "baseline_score",
+    "overfit_gap",
+    "stability",
     "train_seconds",
   ];
   const rows = report.models.map((model) => [
@@ -723,8 +748,15 @@ function buildComparisonCsv(report: TrainingReport): string {
     model.error ? `gagal: ${model.error}` : "berhasil",
     report.task === "classification" ? (model.metrics.f1 ?? "") : (model.metrics.r2 ?? ""),
     model.metrics.cvScore ?? "",
+    model.metrics.cvStd ?? "",
     report.task === "classification" ? (model.metrics.accuracy ?? "") : (model.metrics.rmse ?? ""),
     report.task === "classification" ? (model.metrics.rocAuc ?? "") : (model.metrics.mae ?? ""),
+    report.task === "classification" ? (model.metrics.prAuc ?? "") : (model.metrics.mape ?? ""),
+    model.metrics.brierScore ?? "",
+    model.metrics.trainScore ?? "",
+    model.metrics.baselineScore ?? "",
+    model.metrics.overfitGap ?? "",
+    model.metrics.stability ?? "",
     model.trainSeconds,
   ]);
   return buildCsv(header, rows);
@@ -766,6 +798,138 @@ function buildAnalysisJson(input: ProjectFilesInput): string {
   );
 }
 
+function buildModelCard(input: ProjectFilesInput): string {
+  const { report, config, dataset } = input;
+  const models = successfulModels(report);
+  const best = models.find((model) => model.key === report.bestKey) ?? models[0];
+  const metric = report.task === "classification" ? "F1-score weighted" : "R²";
+  return `# Model Card — AutoML Studio
+
+## Ringkasan
+- **Nama sesi:** ${projectBaseName(input)}
+- **Dataset:** ${dataset.fileName} (${report.datasetInfo.rows} baris · ${dataset.columns.length} kolom)
+- **Task:** ${report.task}
+- **Target:** \`${report.target}\`
+- **Fitur:** ${report.features.map((feature) => `\`${feature}\``).join(", ")}
+- **Model terbaik:** ${best?.name ?? report.bestKey} (\`${report.bestKey}\`)
+- **Metrik pemilihan:** ${metric}; model terbaik dipilih dari pembagian data uji yang sama.
+- **Random state:** 42
+- **Versi app:** AutoML Studio 1.0.0
+- **scikit-learn:** kode dihasilkan untuk scikit-learn >=1.8; model \`.joblib\` diunduh dari browser scikit-learn 1.8
+
+## Kinerja model terbaik
+- ${metric} data uji: **${report.task === "classification" ? formatPercent(best?.metrics.f1) : formatNumber(best?.metrics.r2, 4)}**
+- Cross-val: **${formatMetricSafe(best?.metrics.cvScore ?? null, report.task)} ± ${formatNumber(best?.metrics.cvStd, 4)}**
+- Train score: ${formatMetricSafe(best?.metrics.trainScore ?? null, report.task)}
+- Baseline sederhana: ${formatMetricSafe(best?.metrics.baselineScore ?? null, report.task)}
+- Overfit gap: ${formatMetricSafe(best?.metrics.overfitGap ?? null, report.task)}
+${report.task === "classification" ? `- Accuracy: ${formatPercent(best?.metrics.accuracy)}\n- PR-AUC: ${formatNumber(best?.metrics.prAuc, 4)}\n- Brier score: ${formatNumber(best?.metrics.brierScore, 4)}\n- ROC-AUC: ${formatNumber(best?.metrics.rocAuc, 4)}\n- Class imbalance: ${best?.metrics.classImbalance != null ? `${formatNumber(best?.metrics.classImbalance, 1)}:1` : "—"}` : `- RMSE: ${formatNumber(best?.metrics.rmse, 4)}\n- MAE: ${formatNumber(best?.metrics.mae, 4)}\n- MAPE: ${formatPercent(best?.metrics.mape)}`}
+${best?.metrics.overfitWarning ? `\n> Peringatan: ${best.metrics.overfitWarning}\n` : ""}
+## Konfigurasi
+- test_size: ${config.testSize}
+- cv_folds: ${config.cvFolds}
+- optimize: ${config.optimize}
+- algorithms: ${config.algorithms.join(", ")}
+- model terbaik key: ${report.bestKey}
+
+## Preprocessing
+- numeric: ${report.preprocessing.numeric.join(", ") || "—"}
+- categorical: ${report.preprocessing.categorical.join(", ") || "—"}
+- numeric imputation: median
+- categorical imputation: most frequent
+- scaling: StandardScaler (numeric); scaled=${report.preprocessing.scaled}
+- encoding: OneHotEncoder handle_unknown=ignore max_categories=30
+- missing filled: ${report.preprocessing.missingFilled}
+- encoded features: ${report.preprocessing.encodedFeatures}
+- dropped: ${report.preprocessing.dropped.join(", ") || "—"}
+
+## Data quality & warnings
+${[...report.warnings, ...report.preprocessing.notes].map((warning) => `- ${warning}`).join("\n") || "- Tidak ada peringatan."}
+
+## Reproducibility
+- \`python train_model.py\`
+- \`python predict_model.py\`
+- \`model.joblib\` berisi pipeline preprocessing + estimator + \`TARGET_CLASSES\` + versi scikit-learn.
+- Dataset mentah dipakai di \`dataset.csv\`; output tetap dibuat di komputer pengguna.
+- Cek \`model_manifest.json\` untuk snapshot konfigurasi.
+
+## Batasan
+- Hasil pada data uji/CV **tidak menjamin performa pada data baru**.
+- **Bisa terjadi overfitting**; lihat train score vs uji vs CV dan gap.
+- **Bisa terjadi bias/imbalance**; lihat distribusi kelas, recall per kelas, PR-AUC, calibration; \`class_weight=balanced\` otomatis jika imbalance.
+- **Target leakage** berbahaya; buang kolom yang membocorkan target.
+- Missing/kategori baru ditangani imputasi/unknown, tetapi distribusi data sangat beda bisa menurunkan kualitas.
+- F1/R² bukan kebenaran semantik; **hasil bukan keputusan final**.
+- **No server/database**; data/model berhenti di perangkat saat tab ditutup.
+- Untuk domain kritis, evaluasi manusia + validasi eksternal + privasi + compliance.
+`;
+}
+
+function buildManifest(input: ProjectFilesInput): string {
+  const { report, config, dataset } = input;
+  const models = successfulModels(report);
+  const best = models.find((model) => model.key === report.bestKey) ?? models[0];
+  return JSON.stringify(
+    {
+      schemaVersion: 1,
+      app: "AutoML Studio",
+      appVersion: "1.0.0",
+      generatedAt: new Date().toISOString(),
+      dataset: {
+        fileName: dataset.fileName,
+        source: dataset.source,
+        rows: report.datasetInfo.rows,
+        columns: dataset.columns.length,
+        target: report.target,
+        features: report.features,
+        task: report.task,
+        classes: report.datasetInfo.classes ?? [],
+        classDistribution: report.datasetInfo.classDistribution ?? [],
+      },
+      config,
+      preprocessing: report.preprocessing,
+      randomState: 42,
+      scikitLearn: { required: ">=1.8", browserBuild: "1.8.0", pythonBrowser: "3.14.2" },
+      bestModel: {
+        key: report.bestKey,
+        name: best?.name ?? report.bestKey,
+        family: best?.algorithmFamily ?? null,
+        hyperparameters: best?.hyperparameters ?? {},
+        metrics: best?.metrics ?? {},
+        featureImportance: best?.featureImportance ?? [],
+      },
+      selection: {
+        primaryMetric: report.task === "classification" ? "f1" : "r2",
+        sameSplit: true,
+        cvFolds: config.cvFolds,
+        testSize: config.testSize,
+        optimize: config.optimize,
+      },
+      models: models.map((model) => ({
+        key: model.key,
+        name: model.name,
+        metrics: model.metrics,
+        hyperparameters: model.hyperparameters ?? {},
+        trainSeconds: model.trainSeconds,
+      })),
+      warnings: [...report.warnings, ...report.preprocessing.notes],
+      artifacts: [
+        "model.joblib",
+        "train_model.py",
+        "predict_model.py",
+        "model_card.md",
+        "hasil_analisis.json",
+        "model_comparison.csv",
+        "prediksi_data_uji.csv",
+        "riwayat_prediksi.csv",
+        "laporan_model.pdf",
+      ],
+    },
+    null,
+    2,
+  );
+}
+
 export function buildProjectFiles(input: ProjectFilesInput): ProjectFile[] {
   const { dataset, report } = input;
   const files: ProjectFile[] = [
@@ -787,6 +951,8 @@ export function buildProjectFiles(input: ProjectFilesInput): ProjectFile[] {
     { name: "model_comparison.csv", content: buildComparisonCsv(report) },
     { name: "feature_importance.csv", content: buildImportanceCsv(report) },
     { name: "hasil_analisis.json", content: buildAnalysisJson(input) },
+    { name: "model_card.md", content: buildModelCard(input) },
+    { name: "model_manifest.json", content: buildManifest(input) },
   ];
   return files;
 }
