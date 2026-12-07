@@ -29,7 +29,25 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import {
+  CLASSIFICATION_ALGORITHMS,
+  CLUSTERING_ALGORITHMS,
+  REGRESSION_ALGORITHMS,
+} from "@/lib/algorithms";
+import {
+  canonicalUrlWithSlash,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_REPO_URL,
+  SITE_URL,
+} from "@/lib/site";
 import { cn } from "@/lib/utils";
+
+const CLASSIFICATION_COUNT = CLASSIFICATION_ALGORITHMS.length;
+const REGRESSION_COUNT = REGRESSION_ALGORITHMS.length;
+const CLUSTERING_COUNT = CLUSTERING_ALGORITHMS.length;
+const TOTAL_ALGORITHMS = CLASSIFICATION_COUNT + REGRESSION_COUNT;
+const GRAND_TOTAL_ALGORITHMS = TOTAL_ALGORITHMS + CLUSTERING_COUNT;
 
 const LEADERBOARD = [
   { name: "Gradient Boosting", score: 96.4, color: "#f59e0b", best: true },
@@ -49,9 +67,9 @@ const FEATURES = [
   },
   {
     icon: Brain,
-    title: "18 algoritma sekaligus",
+    title: `${GRAND_TOTAL_ALGORITHMS} model tersedia`,
     description:
-      "Bandingkan model linear, pohon keputusan, ensemble, SVM, hingga KNN dalam satu kali klik.",
+      `${CLASSIFICATION_COUNT} klasifikasi + ${REGRESSION_COUNT} regresi + ${CLUSTERING_COUNT} clustering. Pada satu sesi, bandingkan kandidat sesuai jenis tugas.`,
     accent: "bg-amber-50 text-amber-600 ring-amber-100",
     tag: "AutoML",
   },
@@ -67,7 +85,7 @@ const FEATURES = [
     icon: SlidersHorizontal,
     title: "Prediksi manual",
     description:
-      "Form prediksi dibuat otomatis dari dataset. Isi nilai variabel, lalu lihat hasil beserta tingkat keyakinannya.",
+      "Form prediksi dibuat otomatis dari dataset. Untuk klasifikasi lihat kelas + probabilitas; untuk regresi lihat nilai prediksi dan interval perkiraan.",
     accent: "bg-sky-50 text-sky-600 ring-sky-100",
     tag: "Real-time",
   },
@@ -75,7 +93,7 @@ const FEATURES = [
     icon: Code2,
     title: "Download kode Python",
     description:
-      "Dapatkan script siap jalan, requirements, dataset, dan contoh prediksi dalam satu paket ZIP.",
+      "Dapatkan train_model.py, predict_model.py, requirements, dataset, contoh input, perbandingan model, dan model card dalam paket ZIP reproducible.",
     accent: "bg-emerald-50 text-emerald-600 ring-emerald-100",
     tag: ".py + .zip",
   },
@@ -103,7 +121,7 @@ const STEPS = [
   {
     icon: Zap,
     title: "Latih otomatis",
-    text: "Semua algoritma berjalan dengan cross-validation dan progress real-time.",
+    text: "Semua kandidat sesuai jenis tugas berjalan dengan cross-validation dan progress real-time.",
   },
   {
     icon: BarChart3,
@@ -117,54 +135,53 @@ const STEPS = [
   },
 ];
 
-const CLASSIFICATION = [
-  "Logistic Regression",
-  "Decision Tree",
-  "Random Forest",
-  "Gradient Boosting",
-  "Support Vector Machine",
-  "K-Nearest Neighbors",
-  "Naive Bayes",
-];
-
-const REGRESSION = [
-  "Linear Regression",
-  "Ridge Regression",
-  "Decision Tree",
-  "Random Forest",
-  "Gradient Boosting",
-  "Support Vector Regressor",
-  "K-Nearest Neighbors",
-];
+const CLASSIFICATION = CLASSIFICATION_ALGORITHMS.map((algorithm) => algorithm.name);
+const REGRESSION = REGRESSION_ALGORITHMS.map((algorithm) => algorithm.name);
 
 const FAQS = [
   {
     q: "Apakah data saya aman?",
-    a: "Ya. Seluruh proses — upload, preprocessing, training, hingga prediksi — berjalan di dalam browser Anda menggunakan teknologi WebAssembly. Tidak ada file yang diunggah ke server mana pun. Setelah tab ditutup, data hilang dari memori.",
+    a: "Dataset, preprocessing, training, dan prediksi diproses di dalam browser Anda melalui WebAssembly; tidak ada file dataset yang diunggah ke server. Pertama kali melatih model, browser perlu internet untuk mengunduh mesin + library dari CDN, tetapi permintaan tersebut tidak memuat dataset. Setelah tab ditutup, dataset dan model sesi hilang. Preferensi tema disimpan lokal. Jangan memasukkan data sensitif tanpa izin; pemrosesan lokal tidak otomatis menghilangkan kewajiban privasi.",
   },
   {
     q: "Format dan ukuran dataset apa yang didukung?",
-    a: "CSV dan Excel (.xlsx), maksimal 50 MB dan 100.000 baris. Agar tetap nyaman di browser, kami menyarankan dataset tabular di bawah 20.000 baris. File .xls lama perlu disimpan ulang sebagai .xlsx.",
+    a: "CSV dan Excel (.xlsx), maksimal 50 MB dan 100.000 baris. Minimal 18 baris data untuk memulai training; untuk kenyamanan browser disarankan mulai di bawah 20.000 baris. Dataset harus memiliki header + kolom target; regresi membutuhkan target numerik; Excel membaca sheet pertama. File .xls perlu disimpan ulang sebagai .xlsx. Dataset lebih besar dapat dipotong sampai 100.000 baris dengan peringatan. Lihat checklist dataset.",
   },
   {
     q: "Apakah saya perlu bisa coding atau statistik?",
-    a: "Tidak. Sistem otomatis mendeteksi jenis tugas, melakukan preprocessing, membandingkan model, dan memilih model terbaik. Penjelasan setiap metrik disediakan agar hasilnya tetap mudah dipahami.",
+    a: "Tidak untuk membuat baseline. Sistem membantu mendeteksi jenis kolom, menyiapkan missing value, encoding, scaling, memilih kandidat, evaluasi, dan menjelaskan metrik. Tetap perlu memeriksa kualitas data, target yang tepat, data leakage, class imbalance, dan interpretasi. Penggunaan hasil di production memerlukan validasi independen.",
   },
   {
     q: "Bagaimana cara memakai hasil training di komputer saya?",
-    a: "Unduh paket ZIP berisi train_model.py, requirements.txt, dataset, dan contoh prediksi. Jalankan pip install -r requirements.txt lalu python train_model.py. Untuk memakai model, gunakan file .pkl yang juga bisa diunduh.",
+    a: "Klasifikasi/regresi: paket ZIP berisi train_model.py + predict_model.py + requirements + dataset + contoh + perbandingan + feature importance + model card + manifest; jalankan pip install -r requirements.txt, python train_model.py, python predict_model.py. Clustering: paket berisi train_clustering.py + predict_clustering.py + clustering_assignments + metrics + model card + manifest; jalankan python train_clustering.py + python predict_clustering.py. Model dapat diunduh sebagai model.joblib. Butuh Python 3.10+ + dependency kompatibel.",
   },
   {
     q: "Kenapa training pertama terasa lama?",
-    a: "Karena browser perlu mengunduh mesin Python beserta scikit-learn (sekitar 15–30 detik pada koneksi normal). Setelah itu semua proses berjalan lokal dan jauh lebih cepat. Training juga lebih lambat dibanding Python native karena berjalan di WebAssembly.",
+    a: "Ada tiga bagian: browser mengunduh Pyodide + scikit-learn + pandas + NumPy + SciPy + joblib dari CDN (sekitar 15–30 detik pada koneksi normal pada engine, tidak termasuk training), engine dimuat, lalu semua kandidat dilatih + cross-validation. Setelah cache tersedia pelatihan berikutnya lebih cepat. WebAssembly biasanya lebih lambat dari Python native; dataset besar atau device mobile perlu kesabaran.",
+  },
+  {
+    q: "Browser, internet, dan performa apa yang direkomendasikan?",
+    a: "Gunakan browser modern dengan WebAssembly + Web Worker module + HTTPS; Chrome/Edge/Firefox/Safari versi terbaru perlu diuji pada versi proyek. Internet diperlukan untuk memuat runtime CDN pertama kali; offline penuh tidak dijamin. RAM dan dataset berpengaruh. CSV/XLSX di atas 20.000 baris sebaiknya dikurangi/sampling; batas keras tetap 50 MB + 100.000 baris.",
+  },
+  {
+    q: `Apakah semua ${GRAND_TOTAL_ALGORITHMS} model masuk dalam "semua jenis machine learning"?`,
+    a: `${GRAND_TOTAL_ALGORITHMS} adalah jumlah model tersedia: ${CLASSIFICATION_COUNT} klasifikasi + ${REGRESSION_COUNT} regresi scikit-learn single-output + ${CLUSTERING_COUNT} clustering, bukan semua jenis ML. Multi-output/chain, multi-task, multi-label, anomaly detection, recommendation, ranking, time series, NLP, computer vision, audio, reinforcement learning, online/streaming production training, causal inference, dan deep learning frameworks memerlukan pipeline + data + output berbeda.`,
   },
   {
     q: "Apakah bisa untuk gambar, teks, atau deep learning?",
-    a: "Belum. AutoML Studio fokus pada data tabular (baris dan kolom) dengan algoritma scikit-learn klasik. Untuk gambar, teks, atau model neural network, dibutuhkan pendekatan dan infrastruktur yang berbeda.",
+    a: `Belum. AutoML Studio mendukung klasifikasi + regresi + clustering data tabular. Scikit-learn MLP adalah neural network kecil untuk data tabular, bukan CNN/RNN/Transformer atau deep learning framework. Gambar, teks, audio, time series, multi-output, anomaly detection + jenis clustering khusus (mis. clustering gambar/teks) memerlukan pipeline + infrastruktur berbeda.`,
   },
   {
-    q: "Apakah hasil prediksi bisa diunduh?",
-    a: "Bisa. Selain satu prediksi manual, Anda dapat mengunduh hasil prediksi pada data uji dalam bentuk CSV, lengkap dengan nilai aktual dan selisihnya. Model terbaik juga dapat diunduh sebagai file .pkl.",
+    q: "Apakah hasil prediksi + clustering bisa diunduh?",
+    a: "Bisa. Klasifikasi/regresi memiliki prediksi data uji CSV + nilai aktual + keyakinan/selisih + history. Clustering memiliki clustering_assignments CSV + cluster + metrics + cluster sizes + noise. PDF + kode reproducible + model.joblib + paket lengkap tersedia.",
+  },
+  {
+    q: "Apakah hasilnya siap production?",
+    a: "Tidak otomatis. Output membantu baseline reproducible, presentasi, latihan, skripsi, dan eksplorasi. Untuk production, lakukan validasi eksternal, test pada data baru, monitoring drift/error, versioning, rollback, keamanan, review privasi, pinning environment, dan review manusia. Lihat checklist production.",
+  },
+  {
+    q: "Kalau training gagal atau output tidak muncul?",
+    a: "Periksa internet/CDN, format + ukuran + header, minimal 18 baris, target + tipe data, kolom kosong, kelas terlalu jarang, memori, browser, dan console. File .xls/.xlsx rusak perlu disimpan ulang; .xls lama menjadi .xlsx. Lihat troubleshooting atau kirim pertanyaan non-sensitif.",
   },
 ];
 
@@ -174,18 +191,22 @@ function HeroDashboard() {
       <div className="absolute -inset-x-10 -inset-y-8 -z-10 rounded-[40px] bg-gradient-to-br from-brand-300/35 via-violet-300/25 to-sky-200/30 blur-3xl" />
       <div className="absolute right-10 top-16 -z-10 h-40 w-40 rounded-full bg-amber-200/40 blur-3xl" />
 
-      <div className="relative transition-transform duration-500 lg:rotate-[1.3deg] lg:hover:rotate-0">
+      <p className="mb-3 text-center text-[11px] font-semibold text-ink-500">
+        Contoh ilustrasi output pada dataset Iris; angka bukan hasil untuk data Anda.
+      </p>
+
+      <div className="relative transition-transform duration-500 lg:rotate-[1.3deg] lg:hover:rotate-0" aria-hidden="true">
         <div className="rounded-[28px] border border-white/80 bg-white/70 p-2 shadow-lift backdrop-blur-xl">
           <div className="overflow-hidden rounded-[21px] border border-ink-200/80 bg-white">
             <div className="flex items-center gap-2 border-b border-ink-100 bg-ink-50/70 px-4 py-3">
               <span className="h-2 w-2 rounded-full bg-rose-400" />
               <span className="h-2 w-2 rounded-full bg-amber-400" />
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <div className="ml-2 flex flex-1 items-center gap-1.5 rounded-md border border-ink-200/70 bg-white px-2.5 py-1 text-[9px] font-medium text-ink-400">
+              <div className="ml-2 flex flex-1 items-center gap-1.5 rounded-md border border-ink-200/70 bg-white px-2.5 py-1 text-[9px] font-medium text-ink-500">
                 <Lock className="h-2.5 w-2.5 text-emerald-500" />
-                automl-studio.app/studio
+                {SITE_URL.replace(/^https?:\/\//, "").replace(/\/$/, "")}/studio
               </div>
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-600">
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-800">
                 lokal
               </span>
             </div>
@@ -193,14 +214,14 @@ function HeroDashboard() {
             <div className="p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-ink-400">
+                  <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-ink-500">
                     Perbandingan model
                   </p>
-                  <h3 className="mt-1 text-sm font-extrabold text-ink-900">Dataset Iris · Klasifikasi</h3>
+                  <p className="mt-1 text-sm font-extrabold text-ink-900">Dataset Iris · Klasifikasi</p>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">
                   <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-emerald-500" />
-                  Selesai · 18,4 dtk
+                  Contoh output
                 </span>
               </div>
 
@@ -289,7 +310,7 @@ function HeroDashboard() {
           </span>
           <div>
             <p className="text-[10px] font-bold text-ink-900">laporan_model.pdf</p>
-            <p className="text-[8px] font-medium text-emerald-600">Siap diunduh · 6 halaman</p>
+            <p className="text-[8px] font-medium text-emerald-600">PDF multi-halaman · contoh</p>
           </div>
         </div>
 
@@ -299,7 +320,7 @@ function HeroDashboard() {
           </span>
           <div>
             <p className="text-[10px] font-bold text-ink-900">train_model.py</p>
-            <p className="text-[8px] font-medium text-ink-400">+ requirements.txt</p>
+            <p className="text-[8px] font-medium text-ink-500">+ predict_model.py + requirements.txt</p>
           </div>
           <CircleCheck className="ml-1 h-3.5 w-3.5 text-emerald-500" />
         </div>
@@ -335,12 +356,54 @@ function SectionHeading({
   );
 }
 
+const SOFTWARE_SCHEMA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: SITE_NAME,
+      url: canonicalUrlWithSlash("/"),
+      inLanguage: "id",
+      description: SITE_DESCRIPTION,
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: SITE_NAME,
+      url: canonicalUrlWithSlash("/"),
+      description: SITE_DESCRIPTION,
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Web browser",
+      softwareVersion: "1.0.0",
+      inLanguage: "id",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      codeRepository: SITE_REPO_URL,
+      screenshot: `${SITE_URL}/screenshots/results-iris.png`,
+      image: `${SITE_URL}/og-automl-studio.png`,
+      featureList: [
+        `${CLASSIFICATION_COUNT} model klasifikasi + ${REGRESSION_COUNT} model regresi + ${CLUSTERING_COUNT} model clustering`,
+        "Preprocessing otomatis",
+        "Cross-validation + evaluasi + intrinsic clustering metrics",
+        "Prediksi manual + prediksi CSV",
+        "Ekspor kode Python reproducible",
+        "Ekspor model joblib",
+        "Laporan PDF",
+        "Pemrosesan data di browser",
+      ],
+    },
+  ],
+};
+
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(SOFTWARE_SCHEMA) }}
+      />
       <SiteHeader />
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* Hero */}
         <section className="relative overflow-hidden pb-16 pt-14 sm:pb-24 sm:pt-20">
           <div className="pointer-events-none absolute inset-0 -z-10 bg-grid-faint bg-[size:42px_42px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_30%,black,transparent)]" />
@@ -360,9 +423,11 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-5 max-w-xl text-pretty text-[15px] leading-[1.75] text-ink-500 sm:text-base">
-                Upload CSV atau Excel, bandingkan <strong className="font-semibold text-ink-700">18 algoritma</strong>{" "}
-                machine learning, lalu prediksi, unduh kode Python, dan ekspor laporan PDF.
-                Semuanya berjalan di browser — data tidak ke mana-mana.
+                Upload CSV atau Excel, bandingkan <strong className="font-semibold text-ink-700">{GRAND_TOTAL_ALGORITHMS} model</strong>{" "}
+                klasifikasi/regresi/clustering ({CLASSIFICATION_COUNT} + {REGRESSION_COUNT} + {CLUSTERING_COUNT}; kandidat per sesi tergantung tugas), lalu prediksi,
+                unduh model <strong className="font-semibold text-ink-700">.joblib</strong>, kode Python reproducible,
+                prediksi CSV, dan laporan PDF. Pemrosesan data tetap di browser; mesin/library
+                pertama kali diunduh dari CDN, dataset tidak diunggah.
               </p>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -405,7 +470,7 @@ export default function HomePage() {
         <section className="border-y border-ink-200/70 bg-white/50">
           <div className="container-page grid grid-cols-2 divide-x divide-ink-200/70 sm:grid-cols-4">
             {[
-              { icon: Boxes, value: "18", label: "algoritma siap pakai" },
+              { icon: Boxes, value: String(GRAND_TOTAL_ALGORITHMS), label: "algoritma siap pakai" },
               { icon: Gauge, value: "5", label: "langkah mudah" },
               { icon: ShieldCheck, value: "100%", label: "diproses lokal" },
               { icon: Download, value: "4", label: "format ekspor" },
@@ -420,6 +485,46 @@ export default function HomePage() {
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* Audience + onboarding */}
+        <section className="scroll-mt-24 py-20 sm:py-28">
+          <div className="container-page grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
+            <div>
+              <SectionHeading
+                align="left"
+                eyebrow="Untuk siapa?"
+                title={<>Mulai tanpa coding, <span className="text-gradient">tetap periksa hasilnya.</span></>}
+                description="AutoML Studio cocok untuk baseline, pembelajaran, eksplorasi data, dan reproducible analysis; bukan pengganti validasi production."
+              />
+              <div className="mt-7 flex flex-wrap gap-2">
+                <Link href="/templates/automl-studio-template.csv" className={buttonVariants({ variant: "outline", size: "sm" })} download>
+                  Unduh template CSV
+                </Link>
+                <Link href="/examples" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  Lihat contoh output
+                </Link>
+                <Link href="/docs" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                  Buka panduan
+                </Link>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                ["Mahasiswa & dosen", "Belajar klasifikasi/regresi, preprocessing, metrik, PDF, dan pipeline scikit-learn."],
+                ["Analis data", "Buat baseline cepat, bandingkan kandidat, ekspor CSV/PDF/model + kode reproducible."],
+                ["Peneliti", "Eksplorasi data tabular, lihat feature importance + model card, siapkan eksperimen lanjutan."],
+                ["Pemilik usaha", "Eksplorasi CSV sederhana dengan privasi lokal; validasi keputusan bisnis secara terpisah."],
+                ["Developer", "Dapatkan kode Python, requirements, contoh input, model.joblib, dan panduan pemakaian."],
+                ["Pengajar", "Siapkan demo sample Iris/Titanic/Tips + template dataset + checklist interpretasi."],
+              ].map(([title, description]) => (
+                <article key={title} className="rounded-2xl border border-ink-200/80 bg-white p-5 shadow-card">
+                  <h3 className="text-sm font-extrabold text-ink-900">{title}</h3>
+                  <p className="mt-2 text-[12px] leading-relaxed text-ink-500">{description}</p>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -446,7 +551,7 @@ export default function HomePage() {
                     <span className={cn("grid h-11 w-11 place-items-center rounded-xl ring-1", feature.accent)}>
                       <feature.icon className="h-5 w-5" />
                     </span>
-                    <span className="rounded-full bg-ink-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-ink-400">
+                    <span className="rounded-full bg-ink-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-ink-500">
                       {feature.tag}
                     </span>
                   </div>
@@ -493,7 +598,7 @@ export default function HomePage() {
                       </span>
                     </div>
                     <h3 className="mt-4 text-sm font-bold text-white">{step.title}</h3>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-ink-400">{step.text}</p>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-ink-500">{step.text}</p>
                   </div>
                 </div>
               ))}
@@ -506,7 +611,7 @@ export default function HomePage() {
                 </span>
                 <div>
                   <p className="text-xs font-bold text-white">Privasi bukan fitur tambahan.</p>
-                  <p className="text-[11px] text-ink-400">Tidak ada API, tidak ada upload data, tidak ada biaya server.</p>
+                  <p className="text-[11px] text-ink-500">Tidak ada API untuk memproses data; tidak ada upload; tidak ada biaya server. Runtime + library pertama kali diunduh dari CDN.</p>
                 </div>
               </div>
               <Link
@@ -516,6 +621,47 @@ export default function HomePage() {
                 Coba sekarang <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
+          </div>
+        </section>
+
+        {/* Checklists + metrics */}
+        <section className="scroll-mt-24 border-y border-ink-200/70 bg-white/50 py-20 sm:py-28">
+          <div className="container-page grid gap-10 lg:grid-cols-3">
+            <div>
+              <span className="eyebrow"><Check className="h-3 w-3" /> Checklist</span>
+              <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-ink-900">Siapkan data benar-benar siap</h2>
+              <p className="mt-3 text-sm leading-relaxed text-ink-500">
+                Preprocessing otomatis membantu, tetapi kualitas data + target tetap keputusan manusia.
+              </p>
+              <Link href="/docs/dataset" className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-brand-700">
+                Panduan dataset <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+            <article className="rounded-2xl border border-ink-200 bg-white p-5 shadow-card">
+              <h3 className="text-sm font-extrabold text-ink-900">Format & target</h3>
+              <ul className="mt-4 space-y-2.5 text-[12px] leading-relaxed text-ink-600">
+                {[
+                  "CSV/XLSX, header jelas, satu kolom target, sheet pertama untuk Excel.",
+                  "Minimal 18 baris; disarankan di bawah 20.000; maksimal 50 MB + 100.000 baris.",
+                  "Klasifikasi: target kelas valid; regresi: target numerik.",
+                  "Pilih fitur relevan; jangan memasukkan kolom bocor/ID/fitur yang membocorkan target.",
+                  "Periksa missing value, kategori kotor, kelas terlalu jarang, duplikat, dan class imbalance.",
+                  "CSV UTF-8 disarankan; .xls dan sheet lain perlu diubah; data sensitif jangan dimasukkan tanpa izin.",
+                ].map((item) => (
+                  <li key={item} className="flex gap-2"><Check className="mt-0.5 h-3 w-3 shrink-0 text-brand-600" /><span>{item}</span></li>
+                ))}
+              </ul>
+            </article>
+            <article className="rounded-2xl border border-ink-200 bg-white p-5 shadow-card">
+              <h3 className="text-sm font-extrabold text-ink-900">Cara membaca hasil</h3>
+              <div className="mt-4 space-y-3 text-[12px] leading-relaxed text-ink-600">
+                <p><strong>Klasifikasi:</strong> F1-score utama <strong>F1 weighted</strong>, accuracy, precision, recall, ROC-AUC bila tersedia, confusion matrix. F1 lebih berguna saat kelas tidak seimbang.</p>
+                <p><strong>Regresi:</strong> R² utama, RMSE, MAE, MAPE bila target tidak memuat nol, prediksi vs aktual. RMSE lebih sensitif ke error besar; MAE lebih mudah dibaca.</p>
+                <p><strong>Validasi:</strong> test holdout + CV pada data training; CV score bukan pengganti test eksternal. Model terbaik mengikuti metrik utama pada evaluasi ini, bukan kebenaran universal.</p>
+                <p><strong>Feature importance:</strong> bantu eksplorasi, bukan kausalitas; source mencatat impurity + permutation pada repo.</p>
+                <Link href="/docs/metrics" className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700">Semua metrik <ArrowRight className="h-3 w-3" /></Link>
+              </div>
+            </article>
           </div>
         </section>
 
@@ -558,7 +704,7 @@ export default function HomePage() {
                     <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-brand-600 shadow-sm ring-1 ring-brand-100">
                       <Layers className="h-4 w-4" />
                     </span>
-                    <Badge variant="brand">7 model</Badge>
+                    <Badge variant="brand">{CLASSIFICATION_COUNT} model</Badge>
                   </div>
                   <h3 className="mt-4 text-sm font-extrabold text-ink-900">Klasifikasi</h3>
                   <ul className="mt-3 space-y-1.5">
@@ -575,7 +721,7 @@ export default function HomePage() {
                     <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-sky-600 shadow-sm ring-1 ring-sky-100">
                       <BarChart3 className="h-4 w-4" />
                     </span>
-                    <Badge variant="info">7 model</Badge>
+                    <Badge variant="info">{REGRESSION_COUNT} model</Badge>
                   </div>
                   <h3 className="mt-4 text-sm font-extrabold text-ink-900">Regresi</h3>
                   <ul className="mt-3 space-y-1.5">
@@ -604,10 +750,10 @@ export default function HomePage() {
               />
               <ul className="mt-7 space-y-3.5">
                 {[
-                  ["Kode Python siap jalan", "train_model.py, requirements.txt, dataset, dan contoh prediksi dalam ZIP."],
+                  ["Kode Python reproducible", "train_model.py + predict_model.py, requirements, dataset, contoh input, perbandingan, model card + manifest."],
                   ["Laporan PDF multi-halaman", "Ringkasan dataset, leaderboard, grafik, confusion matrix, dan feature importance."],
-                  ["Model .pkl & prediksi CSV", "Simpan model terlatih dan unduh hasil prediksi pada data uji, lengkap dengan aktual."],
-                  ["Form prediksi interaktif", "Isi nilai variabel secara manual dan lihat kelas beserta probabilitasnya."],
+                  ["Model .joblib & prediksi CSV", "Simpan pipeline + model terlatih dan unduh hasil prediksi pada data uji, lengkap dengan aktual + keyakinan/selisih."],
+                  ["Form prediksi interaktif", "Isi nilai variabel; klasifikasi menampilkan kelas + probabilitas, regresi menampilkan nilai + interval."],
                 ].map(([title, description]) => (
                   <li key={title} className="flex gap-3">
                     <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-600">
@@ -647,22 +793,22 @@ export default function HomePage() {
                     <span className="h-2 w-2 rounded-full bg-amber-400/80" />
                     <span className="h-2 w-2 rounded-full bg-emerald-400/80" />
                   </div>
-                  <span className="font-mono text-[9px] text-white/40">train_model.py</span>
-                  <span className="rounded bg-emerald-400/10 px-1.5 py-0.5 text-[8px] font-bold text-emerald-300">PYTHON</span>
+                  <span className="font-mono text-[9px] text-white/60">predict_model.py</span>
+                  <span className="rounded bg-emerald-400/10 px-1.5 py-0.5 text-[8px] font-bold text-emerald-300">CUPLIKAN</span>
                 </div>
-                <pre className="overflow-x-auto p-5 font-mono text-[10.5px] leading-[1.9] text-white/75 sm:text-[11px]">
-<span className="text-violet-300">from</span> sklearn.pipeline <span className="text-violet-300">import</span> Pipeline{"\n"}
-<span className="text-violet-300">from</span> sklearn.ensemble <span className="text-violet-300">import</span> RandomForestClassifier{"\n"}
-<span className="text-violet-300">from</span> joblib <span className="text-violet-300">import</span> dump{"\n"}
-{"\n"}
-pipeline = Pipeline([{"\n"}
-{"    ("}<span className="text-emerald-300">&quot;prep&quot;</span>{", preprocessing),\n"}
-{"    ("}<span className="text-emerald-300">&quot;model&quot;</span>{", RandomForestClassifier("}<span className="text-amber-300">n_estimators=160</span>{")),\n"}
-{"]) \n"}
-{"\n"}
-pipeline.fit(X_train, y_train){"\n"}
-<span className="text-sky-300">print</span>(<span className="text-emerald-300">f&quot;F1-score: </span>&#123;f1:.3f&#125;<span className="text-emerald-300">&quot;</span>){"\n"}
-dump(pipeline, <span className="text-emerald-300">&quot;model.joblib&quot;</span>)</pre>
+                <p className="px-5 pt-4 text-[10px] leading-relaxed text-white/50">
+                  Cuplikan singkat, bukan skrip lengkap. Paket ZIP memuat versi siap jalan + requirements + contoh input.
+                </p>
+                <pre className="overflow-x-auto p-5 font-mono text-[10.5px] leading-[1.9] text-white/75 sm:text-[11px]">{`import joblib
+import pandas as pd
+
+bundle = joblib.load("model.joblib")
+pipeline = bundle["pipeline"]
+features = bundle["features"]
+
+# Buat satu baris dengan nilai yang sesuai.
+row = pd.DataFrame([{...}], columns=features)
+print(pipeline.predict(row)[0])`}</pre>
               </div>
 
               <div className="mt-4 rounded-2xl border border-ink-200 bg-white p-4 shadow-card">
@@ -672,10 +818,10 @@ dump(pipeline, <span className="text-emerald-300">&quot;model.joblib&quot;</span
                   </span>
                   <div className="flex-1">
                     <p className="text-xs font-extrabold text-ink-900">Laporan Analisis Model</p>
-                    <p className="text-[10px] text-ink-400">Dataset Iris · Gradient Boosting · 6 halaman</p>
+                    <p className="text-[10px] text-ink-500">Contoh ilustrasi · Dataset Iris · Gradient Boosting · PDF multi-halaman</p>
                   </div>
-                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-600">
-                    PDF siap
+                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-800">
+                    Contoh ilustrasi
                   </span>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
@@ -686,6 +832,32 @@ dump(pipeline, <span className="text-emerald-300">&quot;model.joblib&quot;</span
                   ))}
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Production readiness */}
+        <section className="scroll-mt-24 border-y border-ink-200/70 bg-ink-50/60 py-20">
+          <div className="container-page">
+            <SectionHeading
+              eyebrow="Batas penting"
+              title="Output reproducible ≠ otomatis siap production"
+              description="Gunakan AutoML Studio untuk baseline + insight + reproducibility. Sebelum penggunaan penting, lakukan validasi independen."
+            />
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                ["Evaluasi independen", "Test pada data baru + periode/domain lain; periksa leakage; baseline; calibration; threshold; fairness; worst-case."],
+                ["Monitoring & rollback", "Drift; error; anomaly; performance; alert; version model + data + code; backup + rollback; incident plan."],
+                ["Reproducibility", "Pin Python + dependency; simpan random state; environment; dataset version; feature pipeline; generated artifacts; test generated code."],
+                ["Keamanan & privasi", "Review data sensitif; akses; model sharing; joblib hanya dari sumber tepercaya; secret; retention; security review."],
+                ["Kualitas target & data", "Class imbalance; noise; missingness; target leakage; label quality; distribution shift; subgroup error; business cost."],
+                ["Review manusia", "Keputusan berdampak perlu review; metric tidak sama dengan dampak; dokumentasi; owner; support; monitoring."],
+              ].map(([title, description]) => (
+                <article key={title} className="rounded-2xl border border-ink-200 bg-white p-5 shadow-card">
+                  <h3 className="text-sm font-extrabold text-ink-900">{title}</h3>
+                  <p className="mt-2 text-[12px] leading-relaxed text-ink-500">{description}</p>
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -705,9 +877,11 @@ dump(pipeline, <span className="text-emerald-300">&quot;model.joblib&quot;</span
                       Data Anda tidak pernah meninggalkan perangkat ini.
                     </h3>
                     <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-ink-500">
-                      Model machine learning berjalan di browser melalui WebAssembly. Tidak ada
-                      server, tidak ada antrean cloud, dan tidak ada data yang disimpan setelah
-                      tab ditutup.
+                      Model machine learning + pemrosesan dataset berjalan di browser melalui
+                      WebAssembly. Tidak ada server aplikasi, antrean cloud, atau penyimpanan data;
+                      dataset + model sesi hilang saat tab ditutup. Penggunaan pertama perlu internet
+                      untuk mengunduh runtime + library dari CDN; permintaan CDN tidak memuat dataset.
+                      <Link href="/privacy" className="ml-1 font-semibold text-brand-700 hover:text-brand-900">Privasi lengkap</Link>
                     </p>
                   </div>
                 </div>
@@ -741,6 +915,17 @@ dump(pipeline, <span className="text-emerald-300">&quot;model.joblib&quot;</span
                 <Link href="/studio?sample=iris" className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-brand-700">
                   Coba dataset Iris <ArrowRight className="h-3 w-3" />
                 </Link>
+                <div className="mt-4 space-y-2 border-t border-ink-100 pt-3">
+                  {[
+                    ["/docs/dataset", "Checklist dataset"],
+                    ["/docs/metrics", "Metrik + interpretasi"],
+                    ["/docs/python", "Kode Python + model"],
+                    ["/docs/troubleshooting", "Troubleshooting"],
+                    ["/privacy", "Privasi + CDN"],
+                  ].map(([href, label]) => (
+                    <Link key={href} href={href} className="block text-[11px] font-semibold text-ink-600 hover:text-brand-700">{label}</Link>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -752,7 +937,7 @@ dump(pipeline, <span className="text-emerald-300">&quot;model.joblib&quot;</span
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[13px] font-bold text-ink-900">
                     {faq.q}
-                    <ChevronDown className="h-4 w-4 shrink-0 text-ink-400 transition-transform duration-300 group-open:rotate-180" />
+                    <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition-transform duration-300 group-open:rotate-180" />
                   </summary>
                   <p className="mt-3 text-[12.5px] leading-relaxed text-ink-500">{faq.a}</p>
                 </details>

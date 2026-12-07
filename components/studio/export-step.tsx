@@ -39,7 +39,7 @@ import { generatePdfReport } from "@/lib/generate-pdf";
 import { getMLClient } from "@/lib/ml-client";
 import { useStudioStore } from "@/lib/store";
 
-type BusyKey = "code" | "pdf" | "model" | "predictions" | "bundle" | null;
+type BusyKey = "code" | "pdf" | "model" | "predictions" | "processed" | "bundle" | null;
 
 interface ExportCard {
   key: Exclude<BusyKey, null>;
@@ -97,6 +97,17 @@ const EXPORT_CARDS: ExportCard[] = [
     iconColor: "bg-sky-100 text-sky-700",
     action: "Unduh CSV",
   },
+  {
+    key: "processed",
+    icon: Database,
+    title: "Dataset diproses lengkap",
+    description:
+      "Raw test + actual + prediction + keyakinan/selisih + semua kolom hasil preprocessing numeric/scaling + one-hot; output mengikuti model terpilih.",
+    tag: "CSV",
+    accent: "border-violet-200 bg-violet-50/60",
+    iconColor: "bg-violet-100 text-violet-700",
+    action: "Unduh data",
+  },
 ];
 
 function buildHistoryCsv(history: { createdAt: string; values: Record<string, string>; result: { value: string | number; confidence?: number | null } }[]): string {
@@ -109,6 +120,91 @@ function buildHistoryCsv(history: { createdAt: string; values: Record<string, st
       .join(" | "),
   ]);
   return buildCsv(["waktu", "prediksi", "keyakinan", "input"], rows);
+}
+
+function ClusteringExportStep() {
+  const dataset = useStudioStore((state) => state.dataset);
+  const config = useStudioStore((state) => state.config);
+  const report = useStudioStore((state) => state.report);
+  const history = useStudioStore((state) => state.history);
+  const prediction = useStudioStore((state) => state.prediction);
+  const manualValues = useStudioStore((state) => state.manualValues);
+  const setStep = useStudioStore((state) => state.setStep);
+  const [busy, setBusy] = useState<BusyKey>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [lastExport, setLastExport] = useState<string | null>(null);
+
+  const input = useMemo(() => {
+    if (!dataset || !report || report.task !== "clustering") return null;
+    return { dataset, config, report, history, prediction, manualValues };
+  }, [dataset, report, config, history, prediction, manualValues]);
+
+  if (!input || !report || !dataset) {
+    return (
+      <div className="surface mx-auto max-w-lg p-8 text-center">
+        <h2 className="mt-4 text-lg font-extrabold text-ink-900">Belum ada hasil clustering</h2>
+        <p className="mt-1.5 text-sm text-ink-500">Latih clustering, lalu ekspor hasilnya.</p>
+        <Button className="mt-5" onClick={() => setStep(2)}>Atur clustering <ArrowRight className="h-4 w-4" /></Button>
+      </div>
+    );
+  }
+
+  const clusteringInput = input;
+  const baseName = projectBaseName(clusteringInput);
+  const best = report.models.find((model) => model.key === report.bestKey && !model.error) ?? report.models[0];
+
+  async function run(key: Exclude<BusyKey, null>, action: () => Promise<string>) {
+    setBusy(key); setError(null);
+    try { const message = await action(); setLastExport(message); toast.success(message); }
+    catch (caught) { const message = caught instanceof Error ? caught.message : "Ekspor gagal. Coba lagi."; setError(message); toast.error("Ekspor gagal", { description: message }); }
+    finally { setBusy(null); }
+  }
+
+  async function makeZip(extraFull = false) {
+    const zip = new JSZip();
+    const files = buildProjectFiles(clusteringInput);
+    files.forEach((file) => zip.file(file.name, file.content));
+    try { zip.file("data_diproses.csv", await getMLClient().exportProcessedCsv()); } catch { /* reproducible package remains */ }
+    if (extraFull) {
+      const pdf = generatePdfReport(clusteringInput);
+      zip.file("laporan_model.pdf", pdf.blob);
+      zip.file("riwayat_prediksi.csv", buildHistoryCsv(history));
+      const [modelResult, predictionsResult, processedResult] = await Promise.allSettled([getMLClient().exportModelBase64(), getMLClient().exportPredictionsCsv(), getMLClient().exportProcessedCsv()]);
+      if (modelResult.status === "fulfilled") zip.file("model.joblib", modelResult.value, { base64: true });
+      if (predictionsResult.status === "fulfilled") zip.file("clustering_assignments.csv", predictionsResult.value);
+      if (processedResult.status === "fulfilled") zip.file("data_diproses.csv", processedResult.value);
+    }
+    const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+    downloadBlob(blob, `${baseName}${extraFull ? "-lengkap" : "-python"}.zip`);
+  }
+
+  async function downloadPdf() {
+    const pdf = generatePdfReport(clusteringInput);
+    downloadBlob(pdf.blob, pdf.filename.replace(/^automl-/, `${baseName}-`));
+    return `Laporan clustering (${pdf.pageCount} halaman) berhasil diunduh`;
+  }
+
+  return (
+    <div className="animate-fade-up space-y-5">
+      <div>
+        <span className="eyebrow"><Package className="h-3 w-3" /> Ekspor clustering</span>
+        <h1 className="mt-3 text-3xl font-extrabold tracking-tight">Bawa pulang clustering.</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">Model + assignment + metrics + kode reproducible + PDF + paket lengkap.</p>
+      </div>
+      {best && <Badge variant="warning"><Trophy className="h-3 w-3" /> {best.name}</Badge>}
+      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
+      {lastExport && <p className="text-xs text-emerald-700">{lastExport}</p>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <article className="rounded-2xl border border-ink-200 bg-white p-5"><h2 className="font-extrabold">Kode Python clustering</h2><p className="mt-2 text-xs text-ink-500">train_clustering.py + predict_clustering.py + requirements + dataset + contoh + metrics + model card + manifest.</p><Button className="mt-4" disabled={busy !== null} onClick={() => void run("code", async () => { await makeZip(false); return "Paket kode clustering berhasil diunduh"; })}>Unduh ZIP</Button></article>
+        <article className="rounded-2xl border border-ink-200 bg-white p-5"><h2 className="font-extrabold">Laporan PDF</h2><p className="mt-2 text-xs text-ink-500">Clustering landscape + model terbaik + cluster sizes + metric + methodology + warnings.</p><Button className="mt-4" disabled={busy !== null} onClick={() => void run("pdf", downloadPdf)}>Unduh PDF</Button></article>
+        <article className="rounded-2xl border border-ink-200 bg-white p-5"><h2 className="font-extrabold">Model terlatih</h2><p className="mt-2 text-xs text-ink-500">Pipeline preprocessing + clustering model dalam model.joblib. Only load trusted.</p><Button className="mt-4" disabled={busy !== null} onClick={() => void run("model", async () => { const encoded = await getMLClient().exportModelBase64(); downloadBase64(encoded, "model.joblib"); return "Model clustering berhasil diunduh"; })}>Unduh model</Button></article>
+        <article className="rounded-2xl border border-ink-200 bg-white p-5"><h2 className="font-extrabold">Clustering assignments CSV</h2><p className="mt-2 text-xs text-ink-500">Fitur + cluster assignment untuk semua baris; noise -1 jika didukung.</p><Button className="mt-4" disabled={busy !== null} onClick={() => void run("predictions", async () => { const csv = await getMLClient().exportPredictionsCsv(); downloadText(csv, `${baseName}-clustering-assignments.csv`, "text/csv;charset=utf-8"); return "Clustering assignments berhasil diunduh"; })}>Unduh CSV</Button></article>
+        <article className="rounded-2xl border border-ink-200 bg-white p-5"><h2 className="font-extrabold">Dataset diproses lengkap</h2><p className="mt-2 text-xs text-ink-500">Raw + processed + cluster output untuk semua baris; output mengikuti model terpilih.</p><Button className="mt-4" disabled={busy !== null} onClick={() => void run("processed", async () => { const csv = await getMLClient().exportProcessedCsv(); downloadText(csv, `${baseName}-data-diproses-lengkap.csv`, "text/csv;charset=utf-8"); return "Data diproses + clustering output berhasil diunduh"; })}>Unduh data</Button></article>
+      </div>
+      <Button size="lg" disabled={busy !== null} onClick={() => void run("bundle", async () => { await makeZip(true); return "Paket lengkap clustering berhasil diunduh"; })}><FileArchive className="h-4 w-4" /> Unduh paket lengkap</Button>
+      <Button variant="outline" onClick={() => setStep(5)}><ArrowLeft className="h-4 w-4" /> Prediksi</Button>
+    </div>
+  );
 }
 
 export function ExportStep() {
@@ -136,8 +232,13 @@ export function ExportStep() {
   }, [dataset, report, config, history, manualValues]);
 
   const baseName = input ? projectBaseName(input) : "automl-hasil";
-  const best = report?.models.find((model) => model.key === report.bestKey) ?? report?.models[0];
+  const outputKey = report?.outputKey ?? report?.bestKey;
+  const best = report?.models.find((model) => model.key === outputKey) ?? report?.models[0];
   const successful = report?.models.filter((model) => !model.error).length ?? 0;
+
+  if (report?.task === "clustering") {
+    return <ClusteringExportStep />;
+  }
 
   if (!report || !dataset || !input) {
     return (
@@ -180,13 +281,20 @@ export function ExportStep() {
   async function downloadCodeZip(files = buildProjectFiles(projectInput())) {
     const zip = new JSZip();
     files.forEach((file) => zip.file(file.name, file.content));
+    // Also include actual session output for this dataset + selected output model.
+    try {
+      const processedCsv = await getMLClient().exportProcessedCsv();
+      zip.file("data_diproses.csv", processedCsv);
+    } catch {
+      /* generated reproducible project remains available if live session export fails */
+    }
     const blob = await zip.generateAsync({
       type: "blob",
       compression: "DEFLATE",
       compressionOptions: { level: 6 },
     });
     downloadBlob(blob, `${baseName}-python.zip`);
-    return "Paket kode Python berhasil diunduh";
+    return "Paket kode Python + data diproses berhasil diunduh";
   }
 
   function downloadPdfFile() {
@@ -219,6 +327,7 @@ export function ExportStep() {
     "model_manifest.json",
     "laporan_model.pdf",
     "prediksi_data_uji.csv",
+    "data_diproses.csv",
     "riwayat_prediksi.csv",
     "model.joblib",
   ];
@@ -308,9 +417,10 @@ export function ExportStep() {
               zip.file("laporan_model.pdf", pdf.blob);
               zip.file("riwayat_prediksi.csv", buildHistoryCsv(history));
 
-              const [modelResult, predictionsResult] = await Promise.allSettled([
+              const [modelResult, predictionsResult, processedResult] = await Promise.allSettled([
                 getMLClient().exportModelBase64(),
                 getMLClient().exportPredictionsCsv(),
+                getMLClient().exportProcessedCsv(),
               ]);
               const notes: string[] = [];
               if (modelResult.status === "fulfilled") {
@@ -326,6 +436,11 @@ export function ExportStep() {
                 notes.push(
                   "Prediksi data uji tidak dapat diekspor dari sesi ini. Jalankan predict_model.py setelah model dibuat ulang.",
                 );
+              }
+              if (processedResult.status === "fulfilled") {
+                zip.file("data_diproses.csv", processedResult.value);
+              } else {
+                notes.push("Data diproses + processed features tidak dapat diambil dari sesi ini.");
               }
               if (notes.length > 0) {
                 zip.file("CATATAN_EKSPOR.txt", notes.join("\n\n"));
@@ -402,11 +517,17 @@ export function ExportStep() {
                       downloadBase64(encoded, "model.joblib");
                       return "Model .joblib berhasil diunduh";
                     });
-                  } else {
+                  } else if (item.key === "predictions") {
                     void run("predictions", async () => {
                       const csv = await getMLClient().exportPredictionsCsv();
                       downloadText(csv, `${baseName}-prediksi-data-uji.csv`, "text/csv;charset=utf-8");
                       return "Prediksi data uji berhasil diunduh";
+                    });
+                  } else if (item.key === "processed") {
+                    void run("processed", async () => {
+                      const csv = await getMLClient().exportProcessedCsv();
+                      downloadText(csv, `${baseName}-data-diproses-lengkap.csv`, "text/csv;charset=utf-8");
+                      return "Data diproses + prediksi lengkap berhasil diunduh";
                     });
                   }
                 }}

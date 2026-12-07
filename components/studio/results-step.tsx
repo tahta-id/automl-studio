@@ -45,6 +45,10 @@ import type { ModelResult, TaskType, TrainingReport } from "@/lib/types";
 import { cn, formatDuration, formatMetric, formatNumber, formatPercent } from "@/lib/utils";
 
 function scoreOf(model: ModelResult, task: TaskType): number | null {
+  if (task === "clustering") {
+    const value = model.metrics.silhouette ?? (model.metrics.daviesBouldin == null ? null : -model.metrics.daviesBouldin);
+    return typeof value === "number" ? value : null;
+  }
   const value = task === "classification" ? model.metrics.f1 : model.metrics.r2;
   return typeof value === "number" ? value : null;
 }
@@ -57,6 +61,7 @@ function formatAxis(value: number, task: TaskType) {
 function chartTooltipFormatter(value: unknown, task: TaskType) {
   const number = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(number)) return "—";
+  if (task === "clustering") return formatNumber(number, 4);
   return task === "classification" ? formatPercent(number) : formatNumber(number, 4);
 }
 
@@ -402,6 +407,158 @@ function MetricCard({
   );
 }
 
+function ProcessedDataTable({
+  columns,
+  rows,
+}: {
+  columns?: string[] | null;
+  rows?: (number | null)[][] | null;
+}) {
+  const safeColumns = columns ?? [];
+  const safeRows = rows ?? [];
+  if (safeColumns.length === 0 || safeRows.length === 0) {
+    return <p className="py-8 text-center text-xs text-ink-400">Data processed tidak tersedia.</p>;
+  }
+
+  return (
+    <div className="max-h-[480px] overflow-auto">
+      <table className="table-clean w-full whitespace-nowrap">
+        <thead className="sticky top-0 z-10 bg-white">
+          <tr>{safeColumns.map((column) => <th key={column}>{column}</th>)}</tr>
+        </thead>
+        <tbody>
+          {safeRows.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {safeColumns.map((_, columnIndex) => {
+                const value = row[columnIndex];
+                return <td key={columnIndex}>{value === null || value === undefined ? "—" : formatNumber(value, 6)}</td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ClusteringResults({
+  report,
+  onStep,
+}: {
+  report: TrainingReport;
+  onStep: (step: number) => void;
+}) {
+  const selectOutputModel = useStudioStore((state) => state.selectOutputModel);
+  const outputKey = report.outputKey ?? report.bestKey;
+  const best = report.models.find((model) => model.key === report.bestKey && !model.error) ?? report.models.find((model) => !model.error) ?? report.models[0];
+  const selected = report.models.find((model) => model.key === outputKey && !model.error) ?? best;
+  const ranked = [...report.models]
+    .filter((model) => !model.error)
+    .sort((a, b) => (scoreOf(b, "clustering") ?? Number.NEGATIVE_INFINITY) - (scoreOf(a, "clustering") ?? Number.NEGATIVE_INFINITY));
+  const clusterSizes = Object.entries(selected?.metrics.clusterSizes ?? {}).sort((a, b) => b[1] - a[1]);
+  const warnings = [...report.warnings, ...report.preprocessing.notes];
+
+  if (!best || !selected) {
+    return <p className="surface p-8 text-center text-sm text-ink-500">Tidak ada model clustering yang berhasil.</p>;
+  }
+
+  return (
+    <div className="animate-fade-up space-y-5">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <span className="eyebrow"><Trophy className="h-3 w-3" /> Clustering</span>
+          <h1 className="mt-3 text-balance text-3xl font-extrabold tracking-tight text-ink-900 sm:text-[34px]">Kelompok data terbentuk.</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
+            {report.datasetInfo.rows} baris · {report.features.length} fitur · Model terbaik {best.name} · Output {selected.name}. Clustering tidak memiliki target eksternal; periksa kualitas + domain.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => onStep(2)}><ArrowLeft className="h-4 w-4" /> Ubah konfigurasi</Button>
+          <Button onClick={() => onStep(5)}>Coba data baru <ArrowRight className="h-4 w-4" /></Button>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-[11px] text-ink-600">
+        <strong>Pilih model output:</strong> klik salah satu model di “Semua model” atau detail di bawah. Ekspor + PDF + model + assignment + prediksi memakai <strong>{selected.name}</strong>; <strong>{best.name}</strong> tetap model terbaik otomatis.
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Model output" value={selected.name} highlight />
+        <MetricCard label="Jumlah cluster" value={String(selected.metrics.nClusters ?? clusterSizes.filter(([label]) => label !== "-1").length ?? "—")} />
+        <MetricCard label="Silhouette" value={formatNumber(selected.metrics.silhouette ?? null, 4)} hint="Lebih tinggi lebih baik" highlight />
+        <MetricCard label="Davies-Bouldin" value={formatNumber(selected.metrics.daviesBouldin ?? null, 4)} hint="Lebih rendah lebih baik" />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Calinski-Harabasz" value={formatNumber(selected.metrics.calinskiHarabasz ?? null, 4)} />
+        <MetricCard label="Noise points" value={String(selected.metrics.noisePoints ?? 0)} />
+        <MetricCard label="Inertia" value={formatNumber(selected.metrics.inertia ?? null, 4)} />
+        <MetricCard label="Waktu" value={formatDuration(selected.trainSeconds)} />
+      </div>
+
+      <ChartCard title="Perbandingan clustering" subtitle="Silhouette lebih tinggi lebih baik; jika tidak tersedia, fallback Davies-Bouldin dibalik.">
+        <ModelComparisonChart models={report.models} task="clustering" useCv={false} />
+      </ChartCard>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <ChartCard title="Ukuran cluster" subtitle="Cluster -1 berarti noise/outlier pada model density clustering.">
+          {clusterSizes.length === 0 ? (
+            <p className="py-8 text-center text-xs text-ink-400">Tidak ada cluster.</p>
+          ) : (
+            <div className="space-y-2">
+              {clusterSizes.map(([cluster, count]) => (
+                <div key={cluster} className="flex items-center gap-3">
+                  <span className="w-24 shrink-0 text-[11px] font-bold">{cluster === "-1" ? "Noise (-1)" : `Cluster ${cluster}`}</span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.max(2, (count / report.datasetInfo.rows) * 100)}%` }} /></div>
+                  <span className="w-12 text-right text-[10px] font-bold">{count}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </ChartCard>
+
+        <ChartCard title="Semua model" subtitle="Model gagal ditandai error dan tidak dipilih.">
+          <div className="max-h-[320px] overflow-auto">
+            <table className="w-full text-left text-[10px]">
+              <thead><tr><th className="p-2">Model</th><th className="p-2">Cluster</th><th className="p-2">Silhouette</th><th className="p-2">DB</th><th className="p-2">Noise</th></tr></thead>
+              <tbody>
+                {[...report.models].map((model) => (
+                  <tr
+                    key={model.key}
+                    className={model.error ? "border-t border-ink-100" : "cursor-pointer border-t border-ink-100 hover:bg-ink-50"}
+                    onClick={() => !model.error && void selectOutputModel(model.key)}
+                  >
+                    <td className="p-2 font-bold">{model.name}{model.key === outputKey ? " · OUTPUT" : ""}{model.key === report.bestKey ? " · BEST" : ""}</td>
+                    {model.error ? <td colSpan={4} className="p-2 text-rose-600">{model.error}</td> : <>
+                      <td className="p-2">{model.metrics.nClusters ?? "—"}</td>
+                      <td className="p-2">{formatNumber(model.metrics.silhouette ?? null, 3)}</td>
+                      <td className="p-2">{formatNumber(model.metrics.daviesBouldin ?? null, 3)}</td>
+                      <td className="p-2">{model.metrics.noisePoints ?? 0}</td>
+                    </>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </ChartCard>
+      </div>
+
+      <ChartCard title={`Data diproses lengkap · ${selected.name}`} subtitle={`${(selected.processedRows ?? []).length} baris · ${(selected.processedColumns ?? []).length} fitur processed + cluster output tersedia untuk ekspor.`}>
+        <ProcessedDataTable columns={selected.processedColumns} rows={selected.processedRows} />
+      </ChartCard>
+
+      {warnings.length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-[11px] leading-relaxed text-amber-800">
+          <p className="font-extrabold">Catatan</p>
+          <ul className="mt-2 list-disc space-y-1 pl-4">{warnings.slice(0, 8).map((warning) => <li key={warning}>{warning}</li>)}</ul>
+        </div>
+      )}
+
+      {ranked.length > 0 && <p className="text-[10px] text-ink-400">Ranking berdasarkan intrinsic metric; intrinsic metric tidak menjamin cluster benar secara domain.</p>}
+    </div>
+  );
+}
+
 export function ResultsStep() {
   const dataset = useStudioStore((state) => state.dataset);
   const report = useStudioStore((state) => state.report);
@@ -426,16 +583,26 @@ export function ResultsStep() {
     );
   }
 
+  if (report.task === "clustering") {
+    return <ClusteringResults report={report} onStep={setStep} />;
+  }
+
   const task = report.task;
+  const selectOutputModel = useStudioStore((state) => state.selectOutputModel);
+  const outputKey = report.outputKey ?? report.bestKey;
   const best = report.models.find((model) => model.key === report.bestKey) ?? report.models[0];
-  const selected = report.models.find((model) => model.key === selectedKey) ?? best;
+  const selected = report.models.find((model) => model.key === (selectedKey ?? outputKey)) ?? report.models.find((model) => model.key === outputKey) ?? best;
   const primaryLabel = task === "classification" ? "F1-score" : "R²";
   const primaryValue = formatMetric(scoreOf(best, task), task);
   const classes = report.datasetInfo.classes ?? [];
   const datasetName = dataset?.fileName ?? "Dataset";
-  const testPreview =
-    selected.key === best.key ? report.testPreview : (selected.predictions ?? []).slice(0, 8);
+  const allPredictions = selected.predictions ?? [];
   const hyperparameters = selected.hyperparameters ?? {};
+
+  async function chooseModel(key: string) {
+    setSelectedKey(key);
+    await selectOutputModel(key);
+  }
   const warnings = [...report.warnings, ...report.preprocessing.notes];
 
   return (
@@ -506,9 +673,14 @@ export function ResultsStep() {
         </div>
       </div>
 
-      {best.metrics.metricReason && (
+      <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-[11px] leading-relaxed text-ink-600">
+        <strong>Pilih model output:</strong> klik baris model di Leaderboard. Output aktif: <strong>{selected.name}</strong>;
+        model terbaik otomatis: <strong>{best.name}</strong>. Ekspor + PDF + model + data + prediksi memakai output aktif.
+      </div>
+
+      {selected.metrics.metricReason && (
         <p className="rounded-xl border border-ink-200/70 bg-white/60 px-4 py-2.5 text-[11px] leading-relaxed text-ink-500">
-          {best.metrics.metricReason}
+          {selected.metrics.metricReason}
         </p>
       )}
 
@@ -644,7 +816,7 @@ export function ResultsStep() {
                     return (
                       <tr
                         key={model.key}
-                        onClick={() => !model.error && setSelectedKey(model.key)}
+                        onClick={() => !model.error && void chooseModel(model.key)}
                         className={cn(
                           "transition",
                           !model.error && "cursor-pointer hover:bg-ink-50/70",
@@ -662,6 +834,11 @@ export function ResultsStep() {
                             {model.key === report.bestKey && (
                               <span className="rounded bg-amber-100 px-1 py-0.5 text-[8px] font-extrabold text-amber-700">
                                 BEST
+                              </span>
+                            )}
+                            {model.key === outputKey && (
+                              <span className="rounded bg-brand-100 px-1 py-0.5 text-[8px] font-extrabold text-brand-700">
+                                OUTPUT
                               </span>
                             )}
                           </div>
@@ -704,14 +881,15 @@ export function ResultsStep() {
           <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: selected.color }} />
           <p className="text-[11px] font-bold text-ink-800">Detail: {selected.name}</p>
           {selected.key === report.bestKey && <Badge variant="warning">Model terbaik</Badge>}
+          {selected.key === outputKey && <Badge variant="success">Model output</Badge>}
         </div>
-        {selected.key !== report.bestKey && (
+        {selected.key !== outputKey && (
           <button
             type="button"
-            onClick={() => setSelectedKey(report.bestKey)}
+            onClick={() => void chooseModel(outputKey)}
             className="text-[10px] font-bold text-brand-700 hover:underline"
           >
-            Kembali ke model terbaik
+            Kembali ke model output
           </button>
         )}
       </div>
@@ -746,35 +924,17 @@ export function ResultsStep() {
 
           <ChartCard
             title="Fitur paling berpengaruh"
-            subtitle={
-              selected.key === report.bestKey
-                ? "Kontribusi relatif terhadap prediksi model terbaik"
-                : "Feature importance hanya dihitung untuk model terbaik"
-            }
+            subtitle={`Kontribusi relatif terhadap prediksi ${selected.name}`}
           >
-            {selected.key === report.bestKey ? (
-              <FeatureImportanceChart items={best.featureImportance ?? []} />
-            ) : (
-              <div className="flex flex-col items-center justify-center py-10 text-center">
-                <Lightbulb className="h-6 w-6 text-amber-400" />
-                <p className="mt-2 text-xs font-semibold text-ink-600">Tersedia untuk model terbaik</p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedKey(report.bestKey)}
-                  className="mt-3 rounded-lg bg-brand-50 px-3 py-1.5 text-[10px] font-bold text-brand-700 hover:bg-brand-100"
-                >
-                  Lihat {best.name}
-                </button>
-              </div>
-            )}
+            <FeatureImportanceChart items={selected.featureImportance ?? []} />
           </ChartCard>
         </div>
       )}
 
       <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
         <ChartCard
-          title="Contoh prediksi pada data uji"
-          subtitle="Perbandingan nilai aktual, prediksi, dan keyakinan model"
+          title="Hasil prediksi lengkap pada data uji"
+          subtitle={`${allPredictions.length} baris output · nilai aktual, prediksi, keyakinan/selisih · output ${selected.name}`}
         >
           <div className="overflow-x-auto">
             <table className="table-clean w-full [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3">
@@ -784,18 +944,18 @@ export function ResultsStep() {
                   <th>Aktual</th>
                   <th>Prediksi</th>
                   <th>Status</th>
-                  {task === "classification" && <th className="hidden sm:table-cell">Keyakinan</th>}
+                  <th className="hidden sm:table-cell">{task === "classification" ? "Keyakinan" : "Selisih"}</th>
                 </tr>
               </thead>
               <tbody>
-                {testPreview.length === 0 && (
+                {allPredictions.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-6 text-center text-[11px] text-ink-400">
-                      Contoh prediksi tidak tersedia.
+                      Hasil prediksi tidak tersedia.
                     </td>
                   </tr>
                 )}
-                {testPreview.map((point, index) => {
+                {allPredictions.map((point, index) => {
                   const correct = String(point.actual) === String(point.predicted);
                   return (
                     <tr key={index}>
@@ -813,19 +973,27 @@ export function ResultsStep() {
                           {correct ? "Tepat" : "Meleset"}
                         </span>
                       </td>
-                      {task === "classification" && (
-                        <td className="hidden text-[10px] sm:table-cell">
-                          {point.probability !== null && point.probability !== undefined
+                      <td className="hidden text-[10px] sm:table-cell">
+                        {task === "classification"
+                          ? point.probability !== null && point.probability !== undefined
                             ? formatPercent(point.probability)
-                            : "—"}
-                        </td>
-                      )}
+                            : "—"
+                          : formatNumber(Number(point.predicted) - Number(point.actual), 4)}
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+        </ChartCard>
+
+        <ChartCard
+          title={`Data diproses lengkap · ${selected.name}`}
+          subtitle={`${(selected.processedRows ?? []).length} baris · ${(selected.processedColumns ?? []).length} kolom processed + output; unduh versi CSV lengkap di ekspor`}
+          className="xl:col-span-2"
+        >
+          <ProcessedDataTable columns={selected.processedColumns} rows={selected.processedRows} />
         </ChartCard>
 
         <ChartCard

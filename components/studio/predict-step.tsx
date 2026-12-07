@@ -169,6 +169,7 @@ export function PredictStep() {
   const numericFields = fields.filter((meta) => meta.kind === "numeric");
   const categoricalFields = fields.filter((meta) => meta.kind !== "numeric");
   const isClassification = report.task === "classification";
+  const isClustering = report.task === "clustering";
   const topProbability = prediction?.probabilities?.[0];
 
   function fillFromData(random = false) {
@@ -205,7 +206,7 @@ export function PredictStep() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
             Form di bawah dibuat otomatis dari fitur dataset. Isi nilai variabel, lalu lihat
-            hasil prediksi {isClassification ? "beserta probabilitas tiap kelas" : "beserta perkiraan error model"}.
+            hasil {isClustering ? "cluster yang ditetapkan model" : `prediksi ${isClassification ? "beserta probabilitas tiap kelas" : "beserta perkiraan error model"}`}.
           </p>
         </div>
         <div className="flex gap-2">
@@ -225,15 +226,17 @@ export function PredictStep() {
             Model: {best.name}
           </Badge>
         )}
-        <Badge variant="neutral">
-          <Target className="h-3 w-3" />
-          Target: {report.target}
-        </Badge>
+        {!isClustering && (
+          <Badge variant="neutral">
+            <Target className="h-3 w-3" />
+            Target: {report.target}
+          </Badge>
+        )}
         <Badge variant="success">
           <CheckCircle2 className="h-3 w-3" />
           {fields.length} variabel input
         </Badge>
-        <Badge variant="info">{isClassification ? "Klasifikasi" : "Regresi"}</Badge>
+        <Badge variant="info">{isClustering ? "Clustering" : isClassification ? "Klasifikasi" : "Regresi"}</Badge>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
@@ -350,7 +353,21 @@ export function PredictStep() {
 
               {prediction && (
                 <div className="mt-4">
-                  {isClassification ? (
+                  {isClustering ? (
+                    <>
+                      <p className="text-[9px] font-bold uppercase tracking-wide text-white/40">Cluster assignment</p>
+                      <p className="mt-1 break-words text-3xl font-extrabold tracking-tight text-white">
+                        {String(prediction.value)}
+                      </p>
+                      {prediction.cluster !== undefined && prediction.cluster !== null && (
+                        <div className="mt-4 grid grid-cols-2 gap-2">
+                          <div className="rounded-xl bg-white/[0.06] px-3 py-2.5 ring-1 ring-white/10"><p className="text-[9px] text-white/45">Cluster ID</p><p className="font-mono text-sm font-bold">{prediction.cluster}</p></div>
+                          <div className="rounded-xl bg-white/[0.06] px-3 py-2.5 ring-1 ring-white/10"><p className="text-[9px] text-white/45">Ukuran cluster</p><p className="font-mono text-sm font-bold">{prediction.clusterSize ?? "—"}</p></div>
+                        </div>
+                      )}
+                      <p className="mt-3 text-[9px] leading-relaxed text-white/40">Assignment intrinsic; tidak ada label kelas eksternal. Periksa cluster + domain.</p>
+                    </>
+                  ) : isClassification ? (
                     <>
                       <p className="text-[9px] font-bold uppercase tracking-wide text-white/40">Kelas prediksi</p>
                       <p className="mt-1 break-words text-3xl font-extrabold tracking-tight text-white">
@@ -425,7 +442,7 @@ export function PredictStep() {
                   )}
 
                   <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3">
-                    <span className="text-[9px] text-white/35">Target: {report.target}</span>
+                    <span className="text-[9px] text-white/35">{isClustering ? "Mode clustering" : `Target: ${report.target}`}</span>
                     <button
                       type="button"
                       onClick={() => void runPrediction()}
@@ -479,9 +496,11 @@ export function PredictStep() {
                   </span>
                   <div>
                     <p className="text-[12px] font-bold text-ink-900">
-                      {record.result.task === "classification"
-                        ? `Kelas: ${record.result.value}`
-                        : `Nilai: ${formatNumber(Number(record.result.value), 4)}`}
+                      {record.result.task === "clustering"
+                        ? `Cluster: ${record.result.value}`
+                        : record.result.task === "classification"
+                          ? `Kelas: ${record.result.value}`
+                          : `Nilai: ${formatNumber(Number(record.result.value), 4)}`}
                       {record.result.confidence !== undefined && (
                         <span className="ml-2 text-[9px] font-medium text-emerald-600">
                           {formatPercent(record.result.confidence)} yakin

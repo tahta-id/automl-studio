@@ -139,6 +139,8 @@ async function handle(message) {
       result = await callPython("predict", [JSON.stringify(payload.values)]);
     } else if (type === "export_predictions") {
       result = await callPython("export_predictions_csv", []);
+    } else if (type === "export_processed") {
+      result = await callPython("export_processed_csv", []);
     } else if (type === "export_model") {
       result = await callPython("export_model_base64", []);
     } else if (type === "reset") {

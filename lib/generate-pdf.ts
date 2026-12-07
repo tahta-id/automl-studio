@@ -213,7 +213,8 @@ function shortTask(task: TrainingReport["task"]): string {
 function drawCover(doc: jsPDF, input: PdfReportInput) {
   const { dataset, report, config } = input;
   const models = report.models.filter((model) => !model.error);
-  const best = models.find((model) => model.key === report.bestKey) ?? models[0];
+  const automaticBest = models.find((model) => model.key === report.bestKey) ?? models[0];
+  const best = models.find((model) => model.key === (report.outputKey ?? report.bestKey)) ?? automaticBest;
   const primary = primaryScore(best, report.task);
   const generated = new Date().toLocaleDateString("id-ID", {
     day: "2-digit",
@@ -302,12 +303,12 @@ function drawCover(doc: jsPDF, input: PdfReportInput) {
   setFill(doc, AMBER);
   doc.roundedRect(MARGIN, 116, 2.2, 60, 1, 1, "F");
   font(doc, "bold", 6.6, [252, 211, 77]);
-  doc.text("MODEL TERBAIK", MARGIN + 7, 126.5);
+  doc.text("MODEL OUTPUT", MARGIN + 7, 126.5);
   font(doc, "bold", 16.5, WHITE);
-  doc.text(fitText(doc, best?.name ?? report.bestKey, 108), MARGIN + 7, 136.5);
+  doc.text(fitText(doc, best?.name ?? report.outputKey ?? report.bestKey, 108), MARGIN + 7, 136.5);
   font(doc, "normal", 7.4, [148, 163, 184]);
   doc.text(
-    `${best?.algorithmFamily ?? "Machine learning"} · dipilih dari ${models.length} model berhasil`,
+    `${best?.algorithmFamily ?? "Machine learning"} · model terbaik otomatis ${automaticBest?.name ?? report.bestKey} · ${models.length} model berhasil`,
     MARGIN + 7,
     142.5,
   );
@@ -937,10 +938,10 @@ function drawComparisonPage(doc: jsPDF, input: PdfReportInput) {
 function drawBestModelPage(doc: jsPDF, input: PdfReportInput) {
   const { report } = input;
   const task = report.task;
-  const best = report.models.find((model) => model.key === report.bestKey) ?? report.models[0];
+  const best = report.models.find((model) => model.key === (report.outputKey ?? report.bestKey)) ?? report.models[0];
   let y = startSection(
     doc,
-    "Bagian 03 · Model terbaik",
+    "Bagian 03 · Model output",
     "Analisis model terpilih",
     "Parameter, fitur paling berpengaruh, dan alasan model ini dipilih.",
   );
@@ -949,7 +950,7 @@ function drawBestModelPage(doc: jsPDF, input: PdfReportInput) {
   setFill(doc, rgb(best.color || "#6366f1"));
   doc.roundedRect(MARGIN, y, 2.2, 25, 1.1, 1.1, "F");
   font(doc, "bold", 6.2, BRAND);
-  doc.text("MODEL TERBAIK", MARGIN + 6, y + 6);
+  doc.text("MODEL OUTPUT", MARGIN + 6, y + 6);
   font(doc, "bold", 13, INK);
   doc.text(fitText(doc, best.name, 105), MARGIN + 6, y + 13);
   font(doc, "normal", 6.8, SLATE);
@@ -1028,7 +1029,7 @@ function drawBestModelPage(doc: jsPDF, input: PdfReportInput) {
 function drawEvaluationPage(doc: jsPDF, input: PdfReportInput) {
   const { report } = input;
   const task = report.task;
-  const best = report.models.find((model) => model.key === report.bestKey) ?? report.models[0];
+  const best = report.models.find((model) => model.key === (report.outputKey ?? report.bestKey)) ?? report.models[0];
   let y = startSection(
     doc,
     "Bagian 04 · Evaluasi",
@@ -1372,7 +1373,99 @@ function addHeadersAndFooters(doc: jsPDF) {
   doc.setPage(1);
 }
 
+function generateClusteringPdfReport(input: PdfReportInput): PdfReportOutput {
+  const { dataset, report } = input;
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+  const automaticBest = report.models.find((model) => model.key === report.bestKey && !model.error) ?? report.models[0];
+  const best = report.models.find((model) => model.key === (report.outputKey ?? report.bestKey) && !model.error) ?? automaticBest;
+  const m = best?.metrics ?? {};
+  const base = slugify(dataset.fileName.replace(/\.[^.]+$/, "")) || "dataset";
+
+  // Cover
+  setFill(doc, COVER_BG); doc.rect(0, 0, PAGE_WIDTH, PAGE_HEIGHT, "F");
+  font(doc, "bold", 22, WHITE); doc.text("AutoML Studio", MARGIN, 45);
+  font(doc, "bold", 16, BRAND_LIGHT); doc.text("Laporan Clustering", MARGIN, 60);
+  font(doc, "normal", 10, [203, 213, 225]); doc.text(fitText(doc, dataset.fileName, CONTENT_WIDTH), MARGIN, 75);
+  doc.text(`Model terbaik: ${best?.name ?? report.bestKey}`, MARGIN, 86);
+  doc.text(`${report.datasetInfo.rows} baris · ${report.features.length} fitur`, MARGIN, 96);
+  doc.text(`Durasi ${formatDuration(report.durationSeconds)}`, MARGIN, 106);
+
+  // Comparison page
+  doc.addPage();
+  let y = sectionLabel(doc, MARGIN, 58, "Clustering Landscape", "Perbandingan intrinsic metric; tidak ada target eksternal.");
+  const rows = [...report.models].map((model) => [
+    model.name,
+    model.error ? `Error: ${model.error}` : String(model.metrics.nClusters ?? "—"),
+    model.metrics.silhouette == null ? "—" : formatNumber(model.metrics.silhouette, 4),
+    model.metrics.daviesBouldin == null ? "—" : formatNumber(model.metrics.daviesBouldin, 4),
+    model.metrics.calinskiHarabasz == null ? "—" : formatNumber(model.metrics.calinskiHarabasz, 3),
+    String(model.metrics.noisePoints ?? 0),
+    formatDuration(model.trainSeconds),
+  ]);
+  autoTable(doc, {
+    startY: y + 3,
+    head: [["Model", "Cluster", "Silhouette", "Davies-Bouldin", "Calinski-H.", "Noise", "Waktu"]],
+    body: rows,
+    theme: "grid",
+    styles: { fontSize: 7.2, cellPadding: 2.2, overflow: "linebreak" },
+    headStyles: { fillColor: BRAND, textColor: WHITE },
+    margin: { left: MARGIN, right: MARGIN },
+  });
+
+  // Best + sizes + methodology
+  doc.addPage();
+  y = sectionLabel(doc, MARGIN, 58, `Analisis ${best?.name ?? "Clustering"}`, "Silhouette lebih tinggi lebih baik; Davies-Bouldin lebih rendah lebih baik.");
+  const summaryCards: [string, string][] = [
+    ["Jumlah cluster", String(m.nClusters ?? "—")],
+    ["Noise points", String(m.noisePoints ?? 0)],
+    ["Silhouette", formatNumber(m.silhouette ?? null, 4)],
+    ["Davies-Bouldin", formatNumber(m.daviesBouldin ?? null, 4)],
+    ["Calinski-Harabasz", formatNumber(m.calinskiHarabasz ?? null, 4)],
+    ["Inertia", formatNumber(m.inertia ?? null, 4)],
+  ];
+  summaryCards.forEach(([label, value], index) => {
+    const col = index % 3; const row = Math.floor(index / 3); const x = MARGIN + col * (CONTENT_WIDTH / 3); const yy = y + row * 24;
+    card(doc, x, yy, CONTENT_WIDTH / 3 - 3, 19, { fill: SOFT });
+    font(doc, "bold", 7.5, SLATE); doc.text(label, x + 4, yy + 7);
+    font(doc, "bold", 12, INK); doc.text(value, x + 4, yy + 15);
+  });
+  let sizesY = y + 55;
+  const sizes = Object.entries(m.clusterSizes ?? {}).sort((a, b) => b[1] - a[1]);
+  if (sizes.length) {
+    autoTable(doc, {
+      startY: sizesY,
+      head: [["Cluster", "Jumlah baris", "Proporsi"]],
+      body: sizes.map(([cluster, count]) => [cluster === "-1" ? "Noise (-1)" : `Cluster ${cluster}`, String(count), formatPercent(count / Math.max(1, report.datasetInfo.rows))]),
+      theme: "grid", styles: { fontSize: 8 }, headStyles: { fillColor: BRAND, textColor: WHITE }, margin: { left: MARGIN, right: MARGIN },
+    });
+    sizesY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? sizesY;
+  }
+
+  // Methodology + warnings + notes
+  doc.addPage();
+  y = sectionLabel(doc, MARGIN, 58, "Metodologi + Batasan", "Clustering tidak memiliki label klasifikasi eksternal.");
+  const notes = [
+    `Fitur: ${report.features.join(", ")}`,
+    `Preprocessing numeric imputation median + scaling; kategorikal imputation modus + one-hot encoding; kategori dibatasi; fitur kosong/konstan diabaikan di app.`,
+    `Metrik intrinsic dihitung pada output model; silhouette/Davies-Bouldin/Calinski-Harabasz tidak menjamin cluster benar secara domain.`,
+    `Model tanpa native prediction pada data baru memerlukan strategi assignment tambahan; cluster -1 dapat berarti noise.`,
+    `Validasi stability + external labels + domain + privacy + reproducibility + data leakage + versioning.`,
+    ...report.warnings,
+    ...report.preprocessing.notes,
+  ];
+  let notesY = paragraph(doc, notes[0] ?? "", MARGIN, y + 3, CONTENT_WIDTH, 8.4);
+  for (const note of notes.slice(1, 12)) {
+    notesY += 2;
+    notesY = paragraph(doc, `• ${note}`, MARGIN, notesY, CONTENT_WIDTH, 8, SLATE, 4.2);
+    if (notesY > CONTENT_BOTTOM - 12) break;
+  }
+
+  addHeadersAndFooters(doc);
+  return { blob: doc.output("blob"), filename: `automl-laporan-${base}-clustering.pdf`, pageCount: doc.getNumberOfPages() };
+}
+
 export function generatePdfReport(input: PdfReportInput): PdfReportOutput {
+  if (input.report.task === "clustering") return generateClusteringPdfReport(input);
   const { dataset, report } = input;
   const doc = new jsPDF({
     orientation: "portrait",
