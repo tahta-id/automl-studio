@@ -67,6 +67,7 @@ interface StudioState {
   setDataset: (dataset: Dataset, sampleId?: string | null) => void;
   clearDataset: () => void;
   setStep: (step: number) => void;
+  selectOutputModel: (key: string) => Promise<void>;
   setTarget: (target: string) => void;
   setTask: (task: TaskType) => void;
   setFeatures: (features: string[]) => void;
@@ -75,6 +76,7 @@ interface StudioState {
   setTestSize: (value: number) => void;
   setCvFolds: (value: number) => void;
   setOptimize: (value: boolean) => void;
+  setNClusters: (value: number) => void;
   toggleAlgorithm: (key: string) => void;
   setAllAlgorithms: (selected: boolean) => void;
   ensureEngine: () => Promise<boolean>;
@@ -96,6 +98,7 @@ const EMPTY_CONFIG: DatasetConfig = {
   cvFolds: 5,
   optimize: false,
   algorithms: defaultAlgorithmKeys("classification"),
+  nClusters: 3,
 };
 
 const EMPTY_PROGRESS: TrainingProgressState = {
@@ -146,6 +149,8 @@ function mergeModelResult(
     confusionMatrix: output.confusionMatrix,
     predictions: output.predictions ?? [],
     hyperparameters: output.hyperparameters,
+    processedColumns: output.processedColumns ?? [],
+    processedRows: output.processedRows ?? [],
     error: output.ok === false ? "Model gagal dilatih." : undefined,
   };
 }
@@ -171,7 +176,13 @@ function failedModelResult(
 
 function primaryScore(model: ModelResult, task: TaskType): number {
   if (model.error) return Number.NEGATIVE_INFINITY;
-  const value = task === "classification" ? model.metrics.f1 : model.metrics.r2;
+  const value =
+    task === "classification"
+      ? model.metrics.f1
+      : task === "clustering"
+        ? model.metrics.silhouette ??
+          (model.metrics.daviesBouldin == null ? null : -model.metrics.daviesBouldin)
+        : model.metrics.r2;
   return typeof value === "number" && Number.isFinite(value) ? value : Number.NEGATIVE_INFINITY;
 }
 
@@ -209,8 +220,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
   const configWarnings = (dataset: Dataset | null, config: DatasetConfig): string[] => {
     if (!dataset) return [];
-    const suggestion = suggestConfig(dataset, config.target);
-    const warnings = [...suggestion.warnings];
+    const suggestion = config.task === "clustering" ? null : suggestConfig(dataset, config.target);
+    const warnings = suggestion ? [...suggestion.warnings] : [];
     if (config.task === "regression") {
       const targetMeta = dataset.meta.find((column) => column.name === config.target);
       if (targetMeta && targetMeta.kind !== "numeric") {
@@ -258,6 +269,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
         cvFolds: recommended.cvFolds,
         optimize: recommended.optimize,
         algorithms,
+        nClusters: recommended.nClusters ?? 3,
       };
       set({
         dataset,
@@ -308,6 +320,33 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
     setStep: (step) => set({ step }),
 
+    selectOutputModel: async (key) => {
+      const report = get().report;
+      if (!report || !key || key === (report.outputKey ?? report.bestKey)) return;
+      const selectedModel = report.models.find((model) => model.key === key && !model.error);
+      if (!selectedModel) return;
+
+      const finalized = await getMLClient().finalize(key);
+      const models = report.models.map((model) =>
+        model.key === key
+          ? {
+              ...model,
+              featureImportance: finalized.featureImportance,
+              hyperparameters: finalized.hyperparameters,
+            }
+          : model,
+      );
+      set({
+        report: {
+          ...report,
+          models,
+          outputKey: key,
+          testPreview: finalized.testPreview,
+          modelSizeKb: finalized.modelSizeKb ?? undefined,
+        },
+      });
+    },
+
     setTarget: (target) => {
       const dataset = get().dataset;
       if (!dataset) return;
@@ -335,7 +374,13 @@ export const useStudioStore = create<StudioState>((set, get) => {
       const next: DatasetConfig = {
         ...config,
         task,
+        target: task === "clustering" ? "" : config.target,
+        features:
+          task === "clustering" && config.target
+            ? config.features.filter((feature) => feature !== config.target)
+            : config.features,
         algorithms: defaultAlgorithmKeys(task),
+        nClusters: config.nClusters ?? 3,
       };
       set({
         config: next,
@@ -393,6 +438,12 @@ export const useStudioStore = create<StudioState>((set, get) => {
       clearResults();
     },
 
+    setNClusters: (value) => {
+      const nClusters = Number.isFinite(value) ? Math.max(2, Math.min(50, Math.round(value))) : 3;
+      set({ config: { ...get().config, nClusters } });
+      clearResults();
+    },
+
     toggleAlgorithm: (key) => {
       const config = get().config;
       const selected = config.algorithms.includes(key)
@@ -434,8 +485,12 @@ export const useStudioStore = create<StudioState>((set, get) => {
     startTraining: async () => {
       const { dataset, config } = get();
       if (!dataset) return;
-      if (!config.target || config.features.length === 0) {
-        set({ trainingError: "Pilih target dan minimal satu fitur terlebih dahulu." });
+      if (config.features.length === 0) {
+        set({ trainingError: "Pilih minimal satu fitur terlebih dahulu." });
+        return;
+      }
+      if (config.task !== "clustering" && !config.target) {
+        set({ trainingError: "Pilih kolom target terlebih dahulu." });
         return;
       }
       if (config.task === "regression") {
@@ -553,6 +608,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
           features: summary.features,
           models: finalModels,
           bestKey: best.key,
+          outputKey: best.key,
           datasetInfo: summaryInfo,
           preprocessing: {
             ...summary.preprocessing,

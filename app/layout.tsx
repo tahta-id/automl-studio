@@ -3,6 +3,15 @@ import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
+import {
+  canonicalUrl,
+  canonicalUrlWithSlash,
+  SITE_DESCRIPTION,
+  SITE_KEYWORDS,
+  SITE_NAME,
+  SITE_REPO_URL,
+  SITE_URL,
+} from "@/lib/site";
 
 const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -16,25 +25,58 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
+const shareImage = `${SITE_URL}/og-automl-studio.png`;
+const shareImageAlt =
+  "AutoML Studio: upload data tabular, bandingkan model klasifikasi + regresi, ekspor kode Python + model + prediksi + laporan PDF";
+
 export const metadata: Metadata = {
-  title: "AutoML Studio — Machine Learning Tanpa Coding",
-  description:
-    "Latih 18 algoritma machine learning, prediksi manual, unduh kode Python, dan ekspor laporan PDF — semuanya langsung di browser tanpa coding.",
-  keywords: [
-    "AutoML",
-    "machine learning",
-    "tanpa coding",
-    "scikit-learn",
-    "prediksi",
-    "data science",
-  ],
-  authors: [{ name: "AutoML Studio" }],
+  metadataBase: new URL(`${SITE_URL}/`),
+  title: `${SITE_NAME} — Machine Learning Tanpa Coding`,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: SITE_KEYWORDS,
+  authors: [{ name: SITE_NAME, url: SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: "EducationalApplication",
+  alternates: { canonical: canonicalUrlWithSlash("/") },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  icons: {
+    icon: [
+      { url: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/icon.svg`, type: "image/svg+xml" },
+    ],
+    apple: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/apple-touch-icon.png`,
+  },
+  manifest: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/manifest.webmanifest`,
   openGraph: {
-    title: "AutoML Studio — Machine Learning Tanpa Coding",
+    title: `${SITE_NAME} — Machine Learning Tanpa Coding`,
     description:
-      "Upload dataset, bandingkan 18 algoritma, dan dapatkan model terbaik beserta kode Python & laporan PDF.",
+      "Upload CSV/XLSX, bandingkan semua model klasifikasi + regresi, dapatkan model terbaik + kode Python + model.joblib + prediksi CSV + laporan PDF; pemrosesan data di browser.",
     type: "website",
     locale: "id_ID",
+    url: canonicalUrlWithSlash("/"),
+    siteName: SITE_NAME,
+    images: [
+      {
+        url: shareImage,
+        width: 1200,
+        height: 630,
+        alt: shareImageAlt,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — Machine Learning Tanpa Coding`,
+    description:
+      "AutoML tanpa coding untuk data tabular; pemrosesan lokal; kode Python + model + prediksi + PDF; runtime CDN saat pertama kali.",
+    images: [{ url: shareImage, alt: shareImageAlt }],
+  },
+  other: {
+    "repository": SITE_REPO_URL,
   },
 };
 

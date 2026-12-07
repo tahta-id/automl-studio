@@ -22,20 +22,85 @@ import time
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.cluster import (
+    AffinityPropagation,
+    AgglomerativeClustering,
+    Birch,
+    BisectingKMeans,
+    DBSCAN,
+    HDBSCAN,
+    KMeans,
+    MeanShift,
+    MiniBatchKMeans,
+    OPTICS,
+    SpectralClustering,
+)
 from sklearn.compose import ColumnTransformer
+from sklearn.cross_decomposition import CCA, PLSRegression
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis, QuadraticDiscriminantAnalysis
+from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import (
+    AdaBoostClassifier,
+    AdaBoostRegressor,
+    BaggingClassifier,
+    BaggingRegressor,
     ExtraTreesClassifier,
     ExtraTreesRegressor,
+    GradientBoostingClassifier,
+    GradientBoostingRegressor,
     HistGradientBoostingClassifier,
     HistGradientBoostingRegressor,
     RandomForestClassifier,
     RandomForestRegressor,
+    StackingClassifier,
+    StackingRegressor,
+    VotingClassifier,
+    VotingRegressor,
 )
+from sklearn.gaussian_process import GaussianProcessClassifier, GaussianProcessRegressor
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
-from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge
+from sklearn.kernel_ridge import KernelRidge
+from sklearn.linear_model import (
+    ARDRegression,
+    BayesianRidge,
+    ElasticNet,
+    ElasticNetCV,
+    GammaRegressor,
+    HuberRegressor,
+    Lars,
+    LarsCV,
+    Lasso,
+    LassoCV,
+    LassoLars,
+    LassoLarsCV,
+    LassoLarsIC,
+    LinearRegression,
+    LogisticRegression,
+    LogisticRegressionCV,
+    OrthogonalMatchingPursuit,
+    OrthogonalMatchingPursuitCV,
+    PassiveAggressiveClassifier,
+    PassiveAggressiveRegressor,
+    Perceptron,
+    PoissonRegressor,
+    QuantileRegressor,
+    RANSACRegressor,
+    Ridge,
+    RidgeCV,
+    RidgeClassifier,
+    RidgeClassifierCV,
+    SGDClassifier,
+    SGDRegressor,
+    TheilSenRegressor,
+    TweedieRegressor,
+)
 from sklearn.metrics import (
     accuracy_score,
+    calinski_harabasz_score,
+    davies_bouldin_score,
+    silhouette_score,
     average_precision_score,
     brier_score_loss,
     confusion_matrix,
@@ -56,17 +121,28 @@ from sklearn.model_selection import (
     cross_validate,
     train_test_split,
 )
-from sklearn.naive_bayes import GaussianNB
-from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
+from sklearn.mixture import GaussianMixture
+from sklearn.multiclass import OneVsOneClassifier, OneVsRestClassifier, OutputCodeClassifier
+from sklearn.naive_bayes import BernoulliNB, ComplementNB, GaussianNB, MultinomialNB
+from sklearn.neural_network import MLPClassifier, MLPRegressor
+from sklearn.neighbors import (
+    KNeighborsClassifier,
+    KNeighborsRegressor,
+    NearestCentroid,
+    RadiusNeighborsClassifier,
+    RadiusNeighborsRegressor,
+)
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import LabelEncoder, OneHotEncoder, StandardScaler
-from sklearn.svm import SVC, SVR
-from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from sklearn.preprocessing import LabelEncoder, MinMaxScaler, OneHotEncoder, StandardScaler
+from sklearn.semi_supervised import LabelPropagation, LabelSpreading, SelfTrainingClassifier
+from sklearn.svm import SVC, SVR, LinearSVC, LinearSVR, NuSVC, NuSVR
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier, ExtraTreeRegressor
 
 STATE = {}
 RANDOM_STATE = 42
 
 MODEL_NAMES = {
+    # Classification
     "logistic_regression": "Logistic Regression",
     "decision_tree": "Decision Tree",
     "random_forest": "Random Forest",
@@ -75,16 +151,84 @@ MODEL_NAMES = {
     "knn": "K-Nearest Neighbors",
     "naive_bayes": "Naive Bayes",
     "extra_trees": "Extra Trees",
+    "dummy_classifier": "Dummy Classifier",
+    "bernoulli_nb": "Bernoulli Naive Bayes",
+    "multinomial_nb": "Multinomial Naive Bayes",
+    "complement_nb": "Complement Naive Bayes",
+    "lda": "Linear Discriminant Analysis",
+    "qda": "Quadratic Discriminant Analysis",
+    "ridge_classifier": "Ridge Classifier",
+    "ridge_classifier_cv": "Ridge Classifier CV",
+    "logistic_regression_cv": "Logistic Regression CV",
+    "sgd_classifier": "SGD Classifier",
+    "perceptron": "Perceptron",
+    "passive_aggressive_classifier": "Passive Aggressive Classifier",
+    "linear_svc": "Linear SVC",
+    "nu_svc": "Nu-SVC",
+    "nearest_centroid": "Nearest Centroid",
+    "radius_neighbors_classifier": "Radius Neighbors Classifier",
+    "gaussian_process_classifier": "Gaussian Process Classifier",
+    "mlp_classifier": "Neural Network (MLP) Classifier",
+    "extra_tree_classifier": "Extra Tree Classifier",
+    "gradient_boosting_classifier": "Gradient Boosting Classifier (scikit-learn)",
+    "adaboost_classifier": "AdaBoost Classifier",
+    "bagging_classifier": "Bagging Classifier",
+    "voting_classifier": "Voting Classifier",
+    "stacking_classifier": "Stacking Classifier",
+    "one_vs_rest": "One-vs-Rest Classifier",
+    "one_vs_one": "One-vs-One Classifier",
+    "output_code": "Output-Code Classifier",
+    "calibrated_classifier_cv": "Calibrated Classifier CV",
+    "self_training": "Self-Training Classifier",
+    "label_propagation": "Label Propagation",
+    "label_spreading": "Label Spreading",
+    # Regression
     "linear_regression": "Linear Regression",
     "ridge": "Ridge Regression",
+    "ridge_cv": "Ridge Regression CV",
     "lasso": "Lasso Regression",
+    "lasso_cv": "Lasso Regression CV",
+    "lasso_lars": "Lasso LARS Regression",
+    "lasso_lars_cv": "Lasso LARS CV Regression",
+    "lasso_lars_ic": "Lasso LARS IC Regression",
     "elastic_net": "ElasticNet Regression",
+    "elastic_net_cv": "ElasticNet CV Regression",
+    "lars": "LARS Regression",
+    "lars_cv": "LARS CV Regression",
+    "orthogonal_matching_pursuit": "Orthogonal Matching Pursuit",
+    "orthogonal_matching_pursuit_cv": "Orthogonal Matching Pursuit CV",
+    "bayesian_ridge": "Bayesian Ridge Regression",
+    "ard": "ARD Regression",
+    "huber": "Huber Regressor",
+    "ransac": "RANSAC Regressor",
+    "theil_sen": "Theil-Sen Regressor",
+    "passive_aggressive_regressor": "Passive Aggressive Regressor",
+    "sgd_regressor": "SGD Regressor",
+    "poisson_regression": "Poisson Regression",
+    "gamma_regression": "Gamma Regression",
+    "tweedie": "Tweedie Regression",
+    "quantile": "Quantile Regression",
+    "kernel_ridge": "Kernel Ridge Regression",
+    "svr": "Support Vector Regressor",
+    "nu_svr": "Nu-SVR",
+    "linear_svr": "Linear SVR",
     "decision_tree_regressor": "Decision Tree Regressor",
     "random_forest_regressor": "Random Forest Regressor",
+    "extra_tree_regressor": "Extra Tree Regressor",
     "extra_trees_regressor": "Extra Trees Regressor",
     "hist_gradient_boosting_regressor": "Gradient Boosting Regressor",
-    "svr": "Support Vector Regressor",
+    "gradient_boosting_regressor": "Gradient Boosting Regressor (scikit-learn)",
+    "adaboost_regressor": "AdaBoost Regressor",
+    "bagging_regressor": "Bagging Regressor",
+    "voting_regressor": "Voting Regressor",
+    "stacking_regressor": "Stacking Regressor",
+    "gaussian_process_regressor": "Gaussian Process Regressor",
+    "mlp_regressor": "Neural Network (MLP) Regressor",
     "knn_regressor": "K-Nearest Neighbors Regressor",
+    "radius_neighbors_regressor": "Radius Neighbors Regressor",
+    "cca": "Canonical Correlation Analysis Regression",
+    "pls_regression": "Partial Least Squares Regression",
+    "dummy_regressor": "Dummy Regressor",
 }
 
 HYPERPARAM_KEYS = {
@@ -102,6 +246,22 @@ HYPERPARAM_KEYS = {
     "max_leaf_nodes",
     "l1_ratio",
     "selection",
+    "fit_intercept",
+    "n_components",
+    "nonnegative",
+    "nu",
+    "loss",
+    "tol",
+    "reg_param",
+    "radius",
+    "max_trials",
+    "max_subpopulation",
+    "hidden_layer_sizes",
+    "quantile",
+    "power",
+    "normalize_y",
+    "normalize",
+    "dual",
 }
 
 
@@ -163,8 +323,9 @@ def _clean_frame_values(value):
     return np.nan if text == "" else text
 
 
-def _build_preprocessor(numeric_features, categorical_features):
+def _build_preprocessor(numeric_features, categorical_features, key=None):
     transformers = []
+    nonnegative_nb = key in {"bernoulli_nb", "multinomial_nb", "complement_nb"}
     if numeric_features:
         transformers.append(
             (
@@ -172,7 +333,7 @@ def _build_preprocessor(numeric_features, categorical_features):
                 Pipeline(
                     [
                         ("imputer", SimpleImputer(strategy="median")),
-                        ("scaler", StandardScaler()),
+                        ("scaler", MinMaxScaler() if nonnegative_nb else StandardScaler()),
                     ]
                 ),
                 numeric_features,
@@ -316,13 +477,275 @@ def _make_estimator(key, task, n_train, balance, params=None):
         base = {"n_neighbors": min(5, max(1, n_train - 1))}
         base.update(params)
         return KNeighborsRegressor(**base)
+    # Additional scikit-learn estimators: broader coverage for tabular tasks.
+    if key == "dummy_classifier":
+        return DummyClassifier(**params)
+    if key == "bernoulli_nb":
+        return BernoulliNB(**params)
+    if key == "multinomial_nb":
+        return MultinomialNB(**params)
+    if key == "complement_nb":
+        return ComplementNB(**params)
+    if key == "lda":
+        return LinearDiscriminantAnalysis(**params)
+    if key == "qda":
+        base = {"reg_param": 0.01}
+        base.update(params)
+        return QuadraticDiscriminantAnalysis(**base)
+    if key == "ridge_classifier":
+        base = {"class_weight": "balanced" if balance else None}
+        base.update(params)
+        return RidgeClassifier(**base)
+    if key == "ridge_classifier_cv":
+        base = {"class_weight": "balanced" if balance else None}
+        base.update(params)
+        return RidgeClassifierCV(**base)
+    if key == "logistic_regression_cv":
+        base = {"max_iter": 1500, "class_weight": "balanced" if balance else None}
+        base.update(params)
+        return LogisticRegressionCV(random_state=RANDOM_STATE, **base)
+    if key == "sgd_classifier":
+        base = {
+            "loss": "log_loss",
+            "max_iter": 1500,
+            "tol": 1e-3,
+            "class_weight": "balanced" if balance else None,
+        }
+        base.update(params)
+        return SGDClassifier(random_state=RANDOM_STATE, **base)
+    if key == "perceptron":
+        base = {"max_iter": 1500, "class_weight": "balanced" if balance else None}
+        base.update(params)
+        return Perceptron(random_state=RANDOM_STATE, **base)
+    if key == "passive_aggressive_classifier":
+        base = {"max_iter": 1500, "class_weight": "balanced" if balance else None}
+        base.update(params)
+        return PassiveAggressiveClassifier(random_state=RANDOM_STATE, **base)
+    if key == "linear_svc":
+        base = {"C": 1.0, "max_iter": 5000, "class_weight": "balanced" if balance else None}
+        base.update(params)
+        return LinearSVC(random_state=RANDOM_STATE, **base)
+    if key == "nu_svc":
+        base = {
+            "nu": 0.5,
+            "kernel": "rbf",
+            "gamma": "scale",
+            "probability": True,
+            "class_weight": "balanced" if balance else None,
+        }
+        base.update(params)
+        return NuSVC(random_state=RANDOM_STATE, **base)
+    if key == "nearest_centroid":
+        return NearestCentroid(**params)
+    if key == "radius_neighbors_classifier":
+        base = {"radius": 1.0, "outlier_label": None}
+        base.update(params)
+        return RadiusNeighborsClassifier(**base)
+    if key == "gaussian_process_classifier":
+        base = {"n_restarts_optimizer": 0}
+        base.update(params)
+        return GaussianProcessClassifier(random_state=RANDOM_STATE, **base)
+    if key == "mlp_classifier":
+        base = {
+            "hidden_layer_sizes": (64, 32),
+            "max_iter": 500,
+            "early_stopping": True,
+        }
+        base.update(params)
+        return MLPClassifier(random_state=RANDOM_STATE, **base)
+    if key == "extra_tree_classifier":
+        base = {"class_weight": "balanced" if balance else None}
+        base.update(params)
+        return ExtraTreeClassifier(random_state=RANDOM_STATE, **base)
+    if key == "gradient_boosting_classifier":
+        base = {"n_estimators": 120, "learning_rate": 0.1}
+        base.update(params)
+        return GradientBoostingClassifier(random_state=RANDOM_STATE, **base)
+    if key == "adaboost_classifier":
+        base = {"n_estimators": 120, "learning_rate": 0.8}
+        base.update(params)
+        return AdaBoostClassifier(random_state=RANDOM_STATE, **base)
+    if key == "bagging_classifier":
+        base = {"n_estimators": 80}
+        base.update(params)
+        return BaggingClassifier(random_state=RANDOM_STATE, n_jobs=1, **base)
+    if key == "voting_classifier":
+        estimators = [
+            ("lr", LogisticRegression(max_iter=1500, random_state=RANDOM_STATE)),
+            ("dt", DecisionTreeClassifier(random_state=RANDOM_STATE)),
+            ("rf", RandomForestClassifier(n_estimators=80, random_state=RANDOM_STATE, n_jobs=1)),
+        ]
+        return VotingClassifier(estimators=estimators, voting="soft", n_jobs=1, **params)
+    if key == "stacking_classifier":
+        estimators = [
+            ("lr", LogisticRegression(max_iter=1500, random_state=RANDOM_STATE)),
+            ("dt", DecisionTreeClassifier(random_state=RANDOM_STATE)),
+            ("rf", RandomForestClassifier(n_estimators=80, random_state=RANDOM_STATE, n_jobs=1)),
+        ]
+        return StackingClassifier(
+            estimators=estimators,
+            final_estimator=LogisticRegression(max_iter=1500, random_state=RANDOM_STATE),
+            n_jobs=1,
+            **params,
+        )
+    if key == "one_vs_rest":
+        return OneVsRestClassifier(
+            LogisticRegression(max_iter=1500, random_state=RANDOM_STATE),
+            n_jobs=1,
+            **params,
+        )
+    if key == "one_vs_one":
+        return OneVsOneClassifier(LogisticRegression(max_iter=1500, random_state=RANDOM_STATE), n_jobs=1, **params)
+    if key == "output_code":
+        return OutputCodeClassifier(LogisticRegression(max_iter=1500, random_state=RANDOM_STATE), n_jobs=1, **params)
+    if key == "calibrated_classifier_cv":
+        return CalibratedClassifierCV(LogisticRegression(max_iter=1500, random_state=RANDOM_STATE), **params)
+    if key == "self_training":
+        return SelfTrainingClassifier(LogisticRegression(max_iter=1500, random_state=RANDOM_STATE), **params)
+    if key == "label_propagation":
+        return LabelPropagation(**params)
+    if key == "label_spreading":
+        return LabelSpreading(**params)
+
+    if key == "dummy_regressor":
+        return DummyRegressor(**params)
+    if key == "ridge_cv":
+        return RidgeCV(**params)
+    if key == "lasso_cv":
+        base = {"max_iter": 10000}
+        base.update(params)
+        return LassoCV(random_state=RANDOM_STATE, **base)
+    if key == "lasso_lars":
+        base = {"max_iter": 10000}
+        base.update(params)
+        return LassoLars(**base)
+    if key == "lasso_lars_cv":
+        base = {"max_iter": 10000}
+        base.update(params)
+        return LassoLarsCV(**base)
+    if key == "lasso_lars_ic":
+        base = {"max_iter": 10000}
+        base.update(params)
+        return LassoLarsIC(**base)
+    if key == "elastic_net_cv":
+        base = {"max_iter": 10000}
+        base.update(params)
+        return ElasticNetCV(random_state=RANDOM_STATE, **base)
+    if key == "lars":
+        base = {"n_nonzero_coefs": 500}
+        base.update(params)
+        return Lars(**base)
+    if key == "lars_cv":
+        return LarsCV(**params)
+    if key == "orthogonal_matching_pursuit":
+        return OrthogonalMatchingPursuit(**params)
+    if key == "orthogonal_matching_pursuit_cv":
+        return OrthogonalMatchingPursuitCV(**params)
+    if key == "bayesian_ridge":
+        return BayesianRidge(**params)
+    if key == "ard":
+        return ARDRegression(**params)
+    if key == "huber":
+        base = {"max_iter": 1000}
+        base.update(params)
+        return HuberRegressor(**base)
+    if key == "ransac":
+        base = {"max_trials": 100}
+        base.update(params)
+        return RANSACRegressor(random_state=RANDOM_STATE, **base)
+    if key == "theil_sen":
+        base = {"max_subpopulation": 1000}
+        base.update(params)
+        return TheilSenRegressor(random_state=RANDOM_STATE, **base)
+    if key == "passive_aggressive_regressor":
+        base = {"max_iter": 1500}
+        base.update(params)
+        return PassiveAggressiveRegressor(random_state=RANDOM_STATE, **base)
+    if key == "sgd_regressor":
+        base = {"max_iter": 1500, "tol": 1e-3}
+        base.update(params)
+        return SGDRegressor(random_state=RANDOM_STATE, **base)
+    if key == "poisson_regression":
+        base = {"max_iter": 1000}
+        base.update(params)
+        return PoissonRegressor(**base)
+    if key == "gamma_regression":
+        base = {"max_iter": 1000}
+        base.update(params)
+        return GammaRegressor(**base)
+    if key == "tweedie":
+        base = {"max_iter": 1000, "power": 1.5}
+        base.update(params)
+        return TweedieRegressor(**base)
+    if key == "quantile":
+        base = {"quantile": 0.5, "solver": "highs"}
+        base.update(params)
+        return QuantileRegressor(**base)
+    if key == "kernel_ridge":
+        return KernelRidge(**params)
+    if key == "nu_svr":
+        base = {"C": 1.0, "nu": 0.5, "kernel": "rbf", "gamma": "scale"}
+        base.update(params)
+        return NuSVR(**base)
+    if key == "linear_svr":
+        base = {"C": 1.0, "max_iter": 5000}
+        base.update(params)
+        return LinearSVR(random_state=RANDOM_STATE, **base)
+    if key == "extra_tree_regressor":
+        return ExtraTreeRegressor(random_state=RANDOM_STATE, **params)
+    if key == "gradient_boosting_regressor":
+        base = {"n_estimators": 120, "learning_rate": 0.1}
+        base.update(params)
+        return GradientBoostingRegressor(random_state=RANDOM_STATE, **base)
+    if key == "adaboost_regressor":
+        base = {"n_estimators": 120, "learning_rate": 0.8}
+        base.update(params)
+        return AdaBoostRegressor(random_state=RANDOM_STATE, **base)
+    if key == "bagging_regressor":
+        base = {"n_estimators": 80}
+        base.update(params)
+        return BaggingRegressor(random_state=RANDOM_STATE, n_jobs=1, **base)
+    if key == "voting_regressor":
+        estimators = [
+            ("linear", LinearRegression()),
+            ("ridge", Ridge()),
+            ("rf", RandomForestRegressor(n_estimators=80, random_state=RANDOM_STATE, n_jobs=1)),
+        ]
+        return VotingRegressor(estimators=estimators, n_jobs=1, **params)
+    if key == "stacking_regressor":
+        estimators = [
+            ("linear", LinearRegression()),
+            ("ridge", Ridge()),
+            ("rf", RandomForestRegressor(n_estimators=80, random_state=RANDOM_STATE, n_jobs=1)),
+        ]
+        return StackingRegressor(estimators=estimators, final_estimator=Ridge(), n_jobs=1, **params)
+    if key == "gaussian_process_regressor":
+        base = {"normalize_y": True}
+        base.update(params)
+        return GaussianProcessRegressor(random_state=RANDOM_STATE, **base)
+    if key == "mlp_regressor":
+        base = {"hidden_layer_sizes": (64, 32), "max_iter": 500, "early_stopping": True}
+        base.update(params)
+        return MLPRegressor(random_state=RANDOM_STATE, **base)
+    if key == "radius_neighbors_regressor":
+        base = {"radius": 10.0}
+        base.update(params)
+        return RadiusNeighborsRegressor(**base)
+    if key == "cca":
+        base = {"n_components": 1, "max_iter": 500}
+        base.update(params)
+        return CCA(**base)
+    if key == "pls_regression":
+        base = {"n_components": 2, "max_iter": 500}
+        base.update(params)
+        return PLSRegression(**base)
     raise ValueError(f"Algoritma tidak dikenal: {key}")
 
 
 def _model_pipeline(key, task, n_train, balance, numeric_features, categorical_features, params=None):
     return Pipeline(
         [
-            ("preprocessor", _build_preprocessor(numeric_features, categorical_features)),
+            ("preprocessor", _build_preprocessor(numeric_features, categorical_features, key)),
             ("model", _make_estimator(key, task, n_train, balance, params)),
         ]
     )
@@ -400,6 +823,15 @@ def _clean_feature_names(names, numeric_features, categorical_features):
             continue
         original.append(name)
     return original
+
+
+def _transformed_feature_names(preprocessor, numeric_features, categorical_features):
+    try:
+        names = list(preprocessor.get_feature_names_out())
+    except Exception:
+        names = [f"processed_{index}" for index in range(1, 1000)]
+    cleaned = _clean_feature_names(names, numeric_features, categorical_features)
+    return [f"processed__{name}" for name in cleaned]
 
 
 def _feature_importance(pipeline, X_test, y_test, task):
@@ -622,10 +1054,431 @@ def _friendly_error(error):
     return text[:400]
 
 
-def prepare(dataset_json, config_json):
+CLUSTERING_MODEL_NAMES = {
+    "kmeans": "K-Means",
+    "mini_batch_kmeans": "MiniBatchKMeans",
+    "bisecting_kmeans": "BisectingKMeans",
+    "dbscan": "DBSCAN",
+    "hdbscan": "HDBSCAN",
+    "optics": "OPTICS",
+    "mean_shift": "Mean Shift",
+    "agglomerative": "Agglomerative Clustering",
+    "spectral": "Spectral Clustering",
+    "birch": "BIRCH",
+    "gaussian_mixture": "Gaussian Mixture Model",
+    "affinity_propagation": "Affinity Propagation",
+}
+
+MODEL_NAMES.update(CLUSTERING_MODEL_NAMES)
+
+CLUSTERING_MODELS_WITH_K = {
+    "kmeans",
+    "mini_batch_kmeans",
+    "bisecting_kmeans",
+    "agglomerative",
+    "spectral",
+    "birch",
+    "gaussian_mixture",
+}
+
+
+def _clustering_k(config, n_train):
+    raw = config.get("nClusters", config.get("n_clusters", 3))
+    try:
+        requested = int(raw)
+    except (TypeError, ValueError):
+        requested = 3
+    requested = max(2, min(50, requested))
+    # Keep k valid for scikit-learn and silhouette evaluation when possible.
+    return max(2, min(requested, max(2, n_train - 1)))
+
+
+def _make_clusterer(key, n_clusters, n_train):
+    k = _clustering_k({"nClusters": n_clusters}, n_train)
+    if key == "kmeans":
+        return KMeans(n_clusters=k, random_state=RANDOM_STATE, n_init=10)
+    if key == "mini_batch_kmeans":
+        return MiniBatchKMeans(n_clusters=k, random_state=RANDOM_STATE, n_init=5, batch_size=256)
+    if key == "bisecting_kmeans":
+        return BisectingKMeans(n_clusters=k, random_state=RANDOM_STATE, n_init=5)
+    if key == "dbscan":
+        return DBSCAN(eps=1.0, min_samples=5)
+    if key == "hdbscan":
+        return HDBSCAN(min_cluster_size=5, min_samples=5)
+    if key == "optics":
+        return OPTICS(min_samples=5)
+    if key == "mean_shift":
+        return MeanShift()
+    if key == "agglomerative":
+        return AgglomerativeClustering(n_clusters=k)
+    if key == "spectral":
+        return SpectralClustering(n_clusters=k, random_state=RANDOM_STATE, assign_labels="kmeans", n_init=10)
+    if key == "birch":
+        return Birch(n_clusters=k, threshold=0.5)
+    if key == "gaussian_mixture":
+        return GaussianMixture(n_components=k, random_state=RANDOM_STATE, covariance_type="full")
+    if key == "affinity_propagation":
+        return AffinityPropagation(random_state=RANDOM_STATE)
+    raise ValueError(f"Algoritma clustering tidak dikenal: {key}")
+
+
+def _clustering_pipeline(key, n_clusters, n_train, numeric_features, categorical_features):
+    return Pipeline(
+        [
+            ("preprocessor", _build_preprocessor(numeric_features, categorical_features, key)),
+            ("model", _make_clusterer(key, n_clusters, n_train)),
+        ]
+    )
+
+
+def _clustering_metrics(X_transformed, labels, pipeline, key):
+    values = np.asarray(labels, dtype=int).reshape(-1)
+    n_rows = len(values)
+    non_noise = values != -1
+    unique_clusters = sorted(set(int(value) for value in values[non_noise].tolist()))
+    cluster_sizes = {str(int(label)): int(np.sum(values == label)) for label in sorted(set(values.tolist()))}
+    metrics = {
+        "nClusters": len(unique_clusters),
+        "noisePoints": int(np.sum(values == -1)),
+        "clusterSizes": cluster_sizes,
+        "silhouette": None,
+        "daviesBouldin": None,
+        "calinskiHarabasz": None,
+        "inertia": None,
+        "trainScore": None,
+        "testScore": None,
+        "cvScore": None,
+        "cvStd": None,
+        "metricReason": "Clustering tanpa target eksternal; memilih model berdasarkan silhouette (lebih tinggi lebih baik), fallback Davies-Bouldin (lebih rendah lebih baik); inspeksi cluster + domain tetap perlu.",
+    }
+    if len(unique_clusters) >= 2 and int(np.sum(non_noise)) > len(unique_clusters):
+        X_clustered = np.asarray(X_transformed)[non_noise]
+        labels_clustered = values[non_noise]
+        try:
+            metrics["silhouette"] = _round(silhouette_score(X_clustered, labels_clustered))
+        except Exception:
+            metrics["silhouette"] = None
+        try:
+            metrics["daviesBouldin"] = _round(davies_bouldin_score(X_clustered, labels_clustered))
+        except Exception:
+            metrics["daviesBouldin"] = None
+        try:
+            metrics["calinskiHarabasz"] = _round(calinski_harabasz_score(X_clustered, labels_clustered))
+        except Exception:
+            metrics["calinskiHarabasz"] = None
+    model = pipeline.named_steps["model"]
+    if hasattr(model, "inertia_"):
+        try:
+            metrics["inertia"] = _round(float(model.inertia_))
+        except Exception:
+            metrics["inertia"] = None
+    metrics["trainScore"] = metrics["silhouette"]
+    metrics["testScore"] = metrics["silhouette"]
+    metrics["cvScore"] = metrics["silhouette"]
+    metrics["cvStd"] = None
+    return metrics
+
+
+def _fit_clustering_pipeline(key, X, n_clusters, numeric_features, categorical_features):
+    pipeline = _clustering_pipeline(key, n_clusters, len(X), numeric_features, categorical_features)
+    preprocessor = pipeline.named_steps["preprocessor"]
+    X_transformed = preprocessor.fit_transform(X)
+    model = pipeline.named_steps["model"]
+    if hasattr(model, "fit_predict"):
+        labels = model.fit_predict(X_transformed)
+    else:
+        model.fit(X_transformed)
+        labels = getattr(model, "labels_", model.predict(X_transformed) if hasattr(model, "predict") else np.zeros(len(X), dtype=int))
+    return pipeline, np.asarray(X_transformed, dtype=float), np.asarray(labels, dtype=int)
+
+
+def _prepare_clustering(dataset_json, config_json):
     started = time.time()
     dataset = json.loads(dataset_json) if isinstance(dataset_json, str) else dict(dataset_json)
     config = json.loads(config_json) if isinstance(config_json, str) else dict(config_json)
+    columns = list(dataset.get("columns") or [])
+    rows = list(dataset.get("rows") or [])
+    meta = list(dataset.get("meta") or [])
+    meta_map = {item.get("name"): item for item in meta}
+    target = config.get("target") or ""
+    requested_features = [
+        feature
+        for feature in config.get("features", [])
+        if feature in columns and feature != target and feature != ""
+    ]
+    warnings = []
+    notes = []
+
+    if len(requested_features) == 0:
+        raise ValueError("Pilih minimal satu fitur untuk clustering.")
+    if len(rows) < 18:
+        raise ValueError("Dataset terlalu kecil. Diperlukan minimal 18 baris data untuk clustering.")
+
+    df = pd.DataFrame(rows, columns=columns)
+    numeric_features = []
+    categorical_features = []
+    dropped = []
+    for feature in requested_features:
+        if df[feature].isna().all():
+            dropped.append(feature)
+            continue
+        if df[feature].nunique(dropna=True) <= 1:
+            dropped.append(feature)
+            continue
+        kind = meta_map.get(feature, {}).get("kind")
+        if kind == "numeric":
+            converted = pd.to_numeric(df[feature], errors="coerce")
+            if converted.notna().sum() < 2:
+                dropped.append(feature)
+                continue
+            df[feature] = converted
+            numeric_features.append(feature)
+        else:
+            df[feature] = df[feature].map(_clean_frame_values)
+            categorical_features.append(feature)
+
+    if dropped:
+        warnings.append(f"Fitur konstan/kosong tidak dipakai: {', '.join(dropped)}.")
+    features = numeric_features + categorical_features
+    if not features:
+        raise ValueError("Tidak ada fitur valid untuk clustering.")
+
+    X = df[features].copy()
+    missing_filled = int(X.isna().sum().sum())
+    if missing_filled > 0:
+        notes.append(f"{missing_filled} nilai kosong diisi otomatis (median / modus).")
+    if len(df) < 18:
+        raise ValueError("Data valid terlalu sedikit. Periksa missing value.")
+
+    high_cardinality = [feature for feature in categorical_features if df[feature].nunique(dropna=True) > 50]
+    if high_cardinality:
+        notes.append("Kategori pada " + ", ".join(high_cardinality[:4]) + " dibatasi menjadi 30 kategori paling sering + kategori lain.")
+
+    n_clusters = _clustering_k(config, len(X))
+    STATE = globals().get("STATE", {})
+    STATE.clear()
+    STATE.update(
+        {
+            "task": "clustering",
+            "target": "",
+            "features": features,
+            "numeric_features": numeric_features,
+            "categorical_features": categorical_features,
+            "X_clustering": X,
+            "X_all": X,
+            "n_clusters": n_clusters,
+            "trained": {},
+            "final_pipeline": None,
+            "clustering_assignments": None,
+            "clustering_X_transformed": None,
+            "clustering_feature_count": len(features),
+            "warnings": warnings,
+            "notes": notes,
+            "cv_folds": 0,
+            "optimize": bool(config.get("optimize", False)),
+            "balance": False,
+        }
+    )
+    globals()["STATE"] = STATE
+
+    return _dump(
+        {
+            "ok": True,
+            "task": "clustering",
+            "target": "",
+            "features": features,
+            "datasetInfo": {
+                "rows": len(X),
+                "trainRows": len(X),
+                "testRows": 0,
+                "featureCount": len(features),
+            },
+            "preprocessing": {
+                "numeric": numeric_features,
+                "categorical": categorical_features,
+                "dropped": dropped,
+                "missingFilled": missing_filled,
+                "encodedFeatures": 0,
+                "scaled": True,
+                "notes": notes,
+            },
+            "cvFolds": 0,
+            "nClusters": n_clusters,
+            "warnings": [*warnings, *notes],
+            "startedAt": started,
+        }
+    )
+
+
+def _train_clustering(model_key):
+    if model_key not in CLUSTERING_MODEL_NAMES:
+        raise ValueError(f"Algoritma clustering tidak dikenal: {model_key}")
+    started = time.time()
+    X = STATE["X_clustering"]
+    numeric_features = STATE.get("numeric_features", [])
+    categorical_features = STATE.get("categorical_features", [])
+    n_clusters = STATE.get("n_clusters", 3)
+    pipeline, X_transformed, labels = _fit_clustering_pipeline(
+        model_key, X, n_clusters, numeric_features, categorical_features
+    )
+    metrics = _clustering_metrics(X_transformed, labels, pipeline, model_key)
+    elapsed = time.time() - started
+    hyperparameters = pipeline.named_steps["model"].get_params()
+    safe_params = {key: _json_ready(value) for key, value in hyperparameters.items() if isinstance(value, (str, int, float, bool, type(None)))}
+    processed_columns = _transformed_feature_names(
+        pipeline.named_steps["preprocessor"],
+        numeric_features,
+        categorical_features,
+    )
+    processed_rows = _json_ready(np.asarray(X_transformed, dtype=float).tolist())
+    sample_indices = list(range(min(len(labels), len(labels))))
+    predictions = [
+        {"actual": int(labels[index]), "predicted": int(labels[index]), "probability": None}
+        for index in sample_indices
+    ]
+    STATE["trained"][model_key] = {
+        "pipeline": pipeline,
+        "metrics": metrics,
+        "params": safe_params,
+        "predictions": labels,
+        "probabilities": None,
+        "preview": predictions[:8],
+        "train_seconds": elapsed,
+    }
+    return _dump(
+        {
+            "ok": True,
+            "key": model_key,
+            "name": CLUSTERING_MODEL_NAMES.get(model_key, model_key),
+            "metrics": metrics,
+            "trainSeconds": _round(elapsed, 2),
+            "confusionMatrix": None,
+            "predictions": predictions,
+            "preview": predictions[:8],
+            "hyperparameters": safe_params,
+            "cvFolds": 0,
+            "notes": STATE.get("notes", []),
+            "processedColumns": processed_columns,
+            "processedRows": processed_rows,
+        }
+    )
+
+
+def _predict_cluster_label(pipeline, frame):
+    model = pipeline.named_steps["model"]
+    preprocessor = pipeline.named_steps["preprocessor"]
+    X_transformed = preprocessor.transform(frame)
+    if hasattr(model, "predict"):
+        prediction = model.predict(X_transformed)[0]
+        try:
+            return int(prediction)
+        except (TypeError, ValueError):
+            return 0
+    labels = getattr(model, "labels_", None)
+    if labels is None:
+        return -1
+    # DBSCAN/HDBSCAN/OPTICS/AffinityPropagation cannot natively predict new
+    # points. Assign to the nearest known in-cluster point when possible.
+    if hasattr(model, "core_sample_indices_") and hasattr(model, "components_"):
+        core_indices = np.asarray(model.core_sample_indices_, dtype=int)
+        if len(core_indices) and len(labels):
+            components = np.asarray(model.components_, dtype=float)
+            point = np.asarray(X_transformed[0], dtype=float)
+            distances = np.linalg.norm(components - point, axis=1)
+            nearest = int(np.argmin(distances))
+            return int(labels[int(core_indices[nearest])])
+    if hasattr(model, "cluster_centers_indices_") and hasattr(model, "cluster_centers_"):
+        centers_indices = np.asarray(model.cluster_centers_indices_, dtype=int)
+        if len(centers_indices):
+            centers = np.asarray(model.cluster_centers_, dtype=float)
+            point = np.asarray(X_transformed[0], dtype=float)
+            distances = np.linalg.norm(centers - point, axis=1)
+            nearest = int(np.argmin(distances))
+            return int(labels[int(centers_indices[nearest])])
+    return -1
+
+
+def _predict_clustering(values_json):
+    if not STATE or STATE.get("final_pipeline") is None:
+        raise ValueError("Model clustering belum siap. Latih model terlebih dahulu.")
+    values = json.loads(values_json) if isinstance(values_json, str) else dict(values_json)
+    pipeline = STATE["final_pipeline"]
+    features = STATE["features"]
+    numeric_features = set(STATE.get("numeric_features", []))
+    row = {}
+    for feature in features:
+        value = values.get(feature)
+        if feature in numeric_features:
+            row[feature] = pd.to_numeric(pd.Series([value]), errors="coerce").iloc[0]
+        else:
+            row[feature] = _clean_frame_values(value)
+    frame = pd.DataFrame([row], columns=features)
+    cluster = _predict_cluster_label(pipeline, frame)
+    metrics = STATE.get("clustering_metrics", {})
+    cluster_key = str(cluster)
+    cluster_size = (metrics.get("clusterSizes") or {}).get(cluster_key)
+    return _dump(
+        {
+            "ok": True,
+            "task": "clustering",
+            "value": f"Cluster {cluster}" if cluster != -1 else "Noise / tidak ada cluster",
+            "cluster": cluster,
+            "clusterSize": cluster_size,
+        }
+    )
+
+
+def _export_clustering_csv():
+    if not STATE or STATE.get("clustering_assignments") is None:
+        raise ValueError("Belum ada assignment clustering.")
+    X = STATE["X_clustering"].copy().reset_index(drop=True)
+    X["cluster"] = np.asarray(STATE["clustering_assignments"], dtype=int)
+    if STATE.get("clustering_X_transformed") is not None:
+        # Keep output small; raw features + cluster are enough.
+        pass
+    return _dump({"ok": True, "csv": X.to_csv(index=False)})
+
+
+def _finalize_clustering(model_key):
+    if model_key not in STATE.get("trained", {}):
+        raise ValueError("Model clustering terbaik belum tersedia.")
+    started = time.time()
+    X = STATE["X_clustering"]
+    numeric_features = STATE.get("numeric_features", [])
+    categorical_features = STATE.get("categorical_features", [])
+    n_clusters = STATE.get("n_clusters", 3)
+    pipeline, X_transformed, labels = _fit_clustering_pipeline(
+        model_key, X, n_clusters, numeric_features, categorical_features
+    )
+    metrics = _clustering_metrics(X_transformed, labels, pipeline, model_key)
+    STATE["final_pipeline"] = pipeline
+    STATE["best_key"] = model_key
+    STATE["clustering_assignments"] = labels
+    STATE["clustering_X_transformed"] = X_transformed
+    STATE["clustering_metrics"] = metrics
+    elapsed = time.time() - started
+    return _dump(
+        {
+            "ok": True,
+            "bestKey": model_key,
+            "bestName": CLUSTERING_MODEL_NAMES.get(model_key, model_key),
+            "featureImportance": [],
+            "hyperparameters": STATE["trained"][model_key].get("params", {}),
+            "modelSizeKb": None,
+            "fitSeconds": _round(elapsed, 2),
+            "testPreview": STATE["trained"][model_key].get("preview", []),
+        }
+    )
+
+
+def prepare(dataset_json, config_json):
+    started = time.time()
+    raw_config = json.loads(config_json) if isinstance(config_json, str) else dict(config_json)
+    if raw_config.get("task") == "clustering":
+        return _prepare_clustering(dataset_json, config_json)
+
+    dataset = json.loads(dataset_json) if isinstance(dataset_json, str) else dict(dataset_json)
+    config = raw_config
 
     columns = list(dataset.get("columns") or [])
     rows = list(dataset.get("rows") or [])
@@ -866,6 +1719,8 @@ def prepare(dataset_json, config_json):
 def train_model(model_key):
     if not STATE:
         raise ValueError("Belum ada dataset yang disiapkan.")
+    if STATE.get("task") == "clustering":
+        return _train_clustering(model_key)
     started = time.time()
     task = STATE["task"]
     numeric_features = STATE["numeric_features"]
@@ -967,6 +1822,7 @@ def train_model(model_key):
             if key in HYPERPARAM_KEYS
         }
         predictions = pipe.predict(X_test)
+        X_test_transformed = pipe.named_steps["preprocessor"].transform(X_test)
         probabilities = None
         if task == "classification":
             try:
@@ -980,7 +1836,8 @@ def train_model(model_key):
             if confusion is not None:
                 confusion["labels"] = list(STATE["classes"])
             points = _sample_points(
-                y_test, predictions, probabilities, STATE["classes"], task
+                y_test, predictions, probabilities, STATE["classes"], task,
+                max_points=len(y_test),
             )
             preview = _test_preview(
                 y_test, predictions, probabilities, STATE["classes"], task
@@ -988,7 +1845,7 @@ def train_model(model_key):
         else:
             metrics = _regression_metrics(y_test, predictions)
             confusion = None
-            points = _sample_points(y_test, predictions, None, [], task)
+            points = _sample_points(y_test, predictions, None, [], task, max_points=len(y_test))
             preview = _test_preview(y_test, predictions, None, [], task)
 
         metrics["cvScore"] = cv_score
@@ -1024,6 +1881,13 @@ def train_model(model_key):
         metrics["metricReason"] = metric_reason
 
         elapsed = time.time() - started
+        processed_columns = _transformed_feature_names(
+            pipe.named_steps["preprocessor"],
+            STATE.get("numeric_features", []),
+            STATE.get("categorical_features", []),
+        )
+        X_test_transformed_array = np.asarray(X_test_transformed, dtype=float)
+        processed_rows = _json_ready(X_test_transformed_array.tolist())
         STATE["trained"][model_key] = {
             "pipeline": pipe,
             "metrics": metrics,
@@ -1032,6 +1896,8 @@ def train_model(model_key):
             "probabilities": probabilities,
             "preview": preview,
             "train_seconds": elapsed,
+            "X_test_transformed": X_test_transformed_array,
+            "processed_columns": processed_columns,
         }
 
         result = {
@@ -1046,6 +1912,8 @@ def train_model(model_key):
             "hyperparameters": _json_ready(params),
             "cvFolds": cv_folds,
             "notes": [opt_note] if opt_note else [],
+            "processedColumns": processed_columns,
+            "processedRows": processed_rows,
         }
         if STATE["optimize"] and grid:
             result["notes"] = ["Hyperparameter dioptimalkan dengan grid search."]
@@ -1064,6 +1932,8 @@ def train_model(model_key):
 def finalize_best(model_key):
     if not STATE or model_key not in STATE["trained"]:
         raise ValueError("Model terbaik belum tersedia.")
+    if STATE.get("task") == "clustering":
+        return _finalize_clustering(model_key)
     trained = STATE["trained"][model_key]
     task = STATE["task"]
     started = time.time()
@@ -1106,6 +1976,8 @@ def finalize_best(model_key):
 def predict(values_json):
     if not STATE or STATE.get("final_pipeline") is None:
         raise ValueError("Model belum siap. Latih model terlebih dahulu.")
+    if STATE.get("task") == "clustering":
+        return _predict_clustering(values_json)
     values = json.loads(values_json) if isinstance(values_json, str) else dict(values_json)
     task = STATE["task"]
     features = STATE["features"]
@@ -1155,6 +2027,8 @@ def predict(values_json):
 def export_predictions_csv():
     if not STATE or STATE.get("best_key") not in STATE.get("trained", {}):
         raise ValueError("Belum ada model terlatih.")
+    if STATE.get("task") == "clustering":
+        return _export_clustering_csv()
     task = STATE["task"]
     trained = STATE["trained"][STATE["best_key"]]
     predictions = trained["predictions"]
@@ -1177,6 +2051,65 @@ def export_predictions_csv():
         frame["prediksi"] = np.asarray(predictions)
         frame["selisih"] = np.asarray(predictions) - np.asarray(y_test)
     return _dump({"ok": True, "csv": frame.to_csv(index=False)})
+
+
+def export_processed_csv():
+    """Return complete processed test/full data + actual + predictions + processed features for selected output model."""
+    if not STATE or STATE.get("best_key") not in STATE.get("trained", {}):
+        raise ValueError("Belum ada model terlatih.")
+
+    key = STATE["best_key"]
+    task = STATE["task"]
+    numeric_features = STATE.get("numeric_features", [])
+    categorical_features = STATE.get("categorical_features", [])
+
+    if task == "clustering":
+        raw = STATE["X_clustering"].copy().reset_index(drop=True)
+        X_transformed = np.asarray(STATE.get("clustering_X_transformed", []), dtype=float)
+        labels = np.asarray(STATE.get("clustering_assignments", []), dtype=int)
+        processed_names = _transformed_feature_names(
+            STATE["final_pipeline"].named_steps["preprocessor"], numeric_features, categorical_features
+        )
+        processed = pd.DataFrame(X_transformed, columns=processed_names) if len(X_transformed) else pd.DataFrame()
+        processed = processed.add_prefix("") if not processed.empty else processed
+        output = raw
+        output["cluster"] = labels if len(labels) == len(output) else ""
+        if not processed.empty:
+            output = pd.concat([output, processed], axis=1)
+        return _dump({"ok": True, "csv": output.to_csv(index=False)})
+
+    trained = STATE["trained"][key]
+    pipeline = trained["pipeline"]
+    X_test = STATE["X_test"].reset_index(drop=True)
+    y_test = np.asarray(STATE["y_test"])
+    predictions = np.asarray(trained["predictions"])
+    probabilities = trained.get("probabilities")
+    X_test_transformed = np.asarray(trained.get("X_test_transformed", []), dtype=float)
+    raw = X_test.copy()
+
+    if task == "classification":
+        raw["aktual"] = [STATE["classes"][int(value)] for value in y_test]
+        raw["prediksi"] = [STATE["classes"][int(value)] for value in predictions]
+        if probabilities is not None:
+            raw["keyakinan"] = [
+                round(float(probabilities[index][int(predictions[index])]), 4)
+                for index in range(len(predictions))
+            ]
+        else:
+            raw["keyakinan"] = ""
+    else:
+        raw["aktual"] = np.asarray(y_test)
+        raw["prediksi"] = np.asarray(predictions)
+        raw["selisih"] = np.asarray(predictions) - np.asarray(y_test)
+
+    if len(X_test_transformed):
+        processed_names = trained.get("processed_columns") or _transformed_feature_names(
+            pipeline.named_steps["preprocessor"], numeric_features, categorical_features
+        )
+        processed = pd.DataFrame(X_test_transformed, columns=processed_names)
+        raw = pd.concat([raw, processed], axis=1)
+
+    return _dump({"ok": True, "csv": raw.to_csv(index=False)})
 
 
 def export_model_base64():

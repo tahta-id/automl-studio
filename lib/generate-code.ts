@@ -1,4 +1,6 @@
 import type { Dataset, DatasetConfig, ManualPrediction, ModelResult, TrainingReport } from "./types";
+import { buildClusteringProjectFiles } from "./clustering-code";
+import { PYTHON_MODEL_FACTORY } from "./model-factory-python";
 import { buildCsv, formatNumber, formatPercent, slugify } from "./utils";
 
 export interface ProjectFilesInput {
@@ -75,7 +77,7 @@ function exampleValues(input: ProjectFilesInput): Record<string, string | number
 function buildTrainScript(input: ProjectFilesInput): string {
   const { report, config, dataset } = input;
   const models = successfulModels(report);
-  const best = models.find((model) => model.key === report.bestKey) ?? models[0];
+  const best = models.find((model) => model.key === (report.outputKey ?? report.bestKey)) ?? models[0];
   const params = Object.fromEntries(models.map((model) => [model.key, model.hyperparameters ?? {}]));
   const names = Object.fromEntries(models.map((model) => [model.key, model.name]));
   const task = report.task;
@@ -90,7 +92,7 @@ Dibuat otomatis dari sesi AutoML Studio.
 Dataset      : ${dataset.fileName}
 Target       : ${report.target}
 Tugas        : ${isClassification ? "Klasifikasi" : "Regresi"}
-Model terbaik: ${best?.name ?? report.bestKey} (${report.bestKey})
+Model terbaik: ${best?.name ?? (report.outputKey ?? report.bestKey)} (${(report.outputKey ?? report.bestKey)})
 Fitur        : ${report.features.length}
 
 Cara menjalankan:
@@ -110,17 +112,66 @@ import warnings
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
+from sklearn.cross_decomposition import CCA, PLSRegression
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis, QuadraticDiscriminantAnalysis
+from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import (
+    AdaBoostClassifier,
+    AdaBoostRegressor,
+    BaggingClassifier,
+    BaggingRegressor,
     ExtraTreesClassifier,
     ExtraTreesRegressor,
+    GradientBoostingClassifier,
+    GradientBoostingRegressor,
     HistGradientBoostingClassifier,
     HistGradientBoostingRegressor,
     RandomForestClassifier,
     RandomForestRegressor,
+    StackingClassifier,
+    StackingRegressor,
+    VotingClassifier,
+    VotingRegressor,
 )
+from sklearn.gaussian_process import GaussianProcessClassifier, GaussianProcessRegressor
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge
+from sklearn.kernel_ridge import KernelRidge
+from sklearn.linear_model import (
+    ARDRegression,
+    BayesianRidge,
+    ElasticNet,
+    ElasticNetCV,
+    GammaRegressor,
+    HuberRegressor,
+    Lars,
+    LarsCV,
+    Lasso,
+    LassoCV,
+    LassoLars,
+    LassoLarsCV,
+    LassoLarsIC,
+    LinearRegression,
+    LogisticRegression,
+    LogisticRegressionCV,
+    OrthogonalMatchingPursuit,
+    OrthogonalMatchingPursuitCV,
+    PassiveAggressiveClassifier,
+    PassiveAggressiveRegressor,
+    Perceptron,
+    PoissonRegressor,
+    QuantileRegressor,
+    RANSACRegressor,
+    Ridge,
+    RidgeCV,
+    RidgeClassifier,
+    RidgeClassifierCV,
+    SGDClassifier,
+    SGDRegressor,
+    TheilSenRegressor,
+    TweedieRegressor,
+)
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -134,12 +185,21 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.model_selection import KFold, StratifiedKFold, cross_validate, train_test_split
-from sklearn.naive_bayes import GaussianNB
-from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
+from sklearn.multiclass import OneVsOneClassifier, OneVsRestClassifier, OutputCodeClassifier
+from sklearn.naive_bayes import BernoulliNB, ComplementNB, GaussianNB, MultinomialNB
+from sklearn.neighbors import (
+    KNeighborsClassifier,
+    KNeighborsRegressor,
+    NearestCentroid,
+    RadiusNeighborsClassifier,
+    RadiusNeighborsRegressor,
+)
+from sklearn.neural_network import MLPClassifier, MLPRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import LabelEncoder, OneHotEncoder, StandardScaler
-from sklearn.svm import SVC, SVR
-from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from sklearn.preprocessing import LabelEncoder, MinMaxScaler, OneHotEncoder, StandardScaler
+from sklearn.semi_supervised import LabelPropagation, LabelSpreading, SelfTrainingClassifier
+from sklearn.svm import SVC, SVR, LinearSVC, LinearSVR, NuSVC, NuSVR
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier, ExtraTreeRegressor
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -152,7 +212,7 @@ CATEGORICAL_FEATURES = ${pyList(report.preprocessing.categorical)}
 TEST_SIZE = ${config.testSize}
 CV_FOLDS = ${config.cvFolds}
 RANDOM_STATE = 42
-APP_BEST_MODEL = ${pyString(report.bestKey)}
+APP_BEST_MODEL = ${pyString((report.outputKey ?? report.bestKey))}
 MODEL_NAMES = ${pyLiteral(names)}
 MODEL_PARAMS = ${pyLiteral(params)}
 EXAMPLE_INPUT = ${pyLiteral(example)}
@@ -172,8 +232,9 @@ def clean_label(value) -> str:
     return str(value).strip()
 
 
-def build_preprocessor() -> ColumnTransformer:
+def build_preprocessor(key=None) -> ColumnTransformer:
     transformers = []
+    nonnegative_nb = key in {"bernoulli_nb", "multinomial_nb", "complement_nb"}
     if NUMERIC_FEATURES:
         transformers.append(
             (
@@ -181,7 +242,7 @@ def build_preprocessor() -> ColumnTransformer:
                 Pipeline(
                     [
                         ("imputer", SimpleImputer(strategy="median")),
-                        ("scaler", StandardScaler()),
+                        ("scaler", MinMaxScaler() if nonnegative_nb else StandardScaler()),
                     ]
                 ),
                 NUMERIC_FEATURES,
@@ -210,75 +271,32 @@ def build_preprocessor() -> ColumnTransformer:
     return ColumnTransformer(transformers=transformers, remainder="drop")
 
 
-def make_model(key: str, class_weight):
-    params = dict(MODEL_PARAMS.get(key, {}))
-    if key == "logistic_regression":
-        return LogisticRegression(
-            random_state=RANDOM_STATE,
-            class_weight=class_weight,
-            **params,
-        )
-    if key == "decision_tree":
-        return DecisionTreeClassifier(
-            random_state=RANDOM_STATE,
-            class_weight=class_weight,
-            **params,
-        )
-    if key == "random_forest":
-        return RandomForestClassifier(
-            random_state=RANDOM_STATE,
-            n_jobs=-1,
-            class_weight=class_weight,
-            **params,
-        )
-    if key == "hist_gradient_boosting":
-        return HistGradientBoostingClassifier(random_state=RANDOM_STATE, **params)
-    if key == "svm":
-        return SVC(
-            probability=True,
-            random_state=RANDOM_STATE,
-            class_weight=class_weight,
-            **params,
-        )
-    if key == "knn":
-        return KNeighborsClassifier(**params)
-    if key == "naive_bayes":
-        return GaussianNB(**params)
-    if key == "extra_trees":
-        return ExtraTreesClassifier(
-            random_state=RANDOM_STATE,
-            n_jobs=-1,
-            class_weight=class_weight,
-            **params,
-        )
-    if key == "linear_regression":
-        return LinearRegression(**params)
-    if key == "ridge":
-        return Ridge(**params)
-    if key == "lasso":
-        return Lasso(random_state=RANDOM_STATE, **params)
-    if key == "elastic_net":
-        return ElasticNet(random_state=RANDOM_STATE, **params)
-    if key == "decision_tree_regressor":
-        return DecisionTreeRegressor(random_state=RANDOM_STATE, **params)
-    if key == "random_forest_regressor":
-        return RandomForestRegressor(random_state=RANDOM_STATE, n_jobs=-1, **params)
-    if key == "extra_trees_regressor":
-        return ExtraTreesRegressor(random_state=RANDOM_STATE, n_jobs=-1, **params)
-    if key == "hist_gradient_boosting_regressor":
-        return HistGradientBoostingRegressor(random_state=RANDOM_STATE, **params)
-    if key == "svr":
-        return SVR(**params)
-    if key == "knn_regressor":
-        return KNeighborsRegressor(**params)
-    raise ValueError(f"Model tidak dikenal: {key}")
+def _rf_estimators(n_train):
+    if n_train > 40000:
+        return 80
+    if n_train > 15000:
+        return 110
+    return 160
 
 
-def make_pipeline(key: str, class_weight=None) -> Pipeline:
+${PYTHON_MODEL_FACTORY}
+
+
+def make_model(key: str, class_weight, n_train=None):
+    return _make_estimator(
+        key,
+        TASK,
+        120 if n_train is None else n_train,
+        class_weight,
+        MODEL_PARAMS.get(key, {}),
+    )
+
+
+def make_pipeline(key: str, class_weight=None, n_train=None) -> Pipeline:
     return Pipeline(
         [
-            ("preprocessor", build_preprocessor()),
-            ("model", make_model(key, class_weight)),
+            ("preprocessor", build_preprocessor(key)),
+            ("model", make_model(key, class_weight, n_train)),
         ]
     )
 
@@ -420,7 +438,7 @@ def main():
     for key in MODEL_PARAMS:
         name = MODEL_NAMES.get(key, key)
         print(f"Melatih {name}...")
-        pipeline = make_pipeline(key, class_weight)
+        pipeline = make_pipeline(key, class_weight, len(X_train))
         cv_score = None
         cv_std = None
         try:
@@ -487,7 +505,7 @@ def main():
         )
     print()
 
-    final_pipeline = make_pipeline(APP_BEST_MODEL, balanced_weight(y))
+    final_pipeline = make_pipeline(APP_BEST_MODEL, balanced_weight(y), len(frame))
     final_pipeline.fit(X, y)
     y_pred_all = final_pipeline.predict(X)
     if TASK == "classification":
@@ -618,7 +636,7 @@ joblib>=1.4
 function buildReadme(input: ProjectFilesInput): string {
   const { report, dataset, config } = input;
   const models = successfulModels(report);
-  const best = models.find((model) => model.key === report.bestKey) ?? models[0];
+  const best = models.find((model) => model.key === (report.outputKey ?? report.bestKey)) ?? models[0];
   const primary = report.task === "classification" ? "F1-score" : "R²";
   const primaryValue =
     report.task === "classification" ? formatPercent(best?.metrics.f1) : formatNumber(best?.metrics.r2, 4);
@@ -638,7 +656,7 @@ model terbaik dari sesi pelatihan Anda.
 | Target | \`${report.target}\` |
 | Tugas | ${report.task === "classification" ? "Klasifikasi" : "Regresi"} |
 | Fitur | ${report.features.length} (${report.preprocessing.numeric.length} numerik, ${report.preprocessing.categorical.length} kategorikal) |
-| Model terbaik | **${best?.name ?? report.bestKey}** |
+| Model terbaik | **${best?.name ?? (report.outputKey ?? report.bestKey)}** |
 | ${primary} (data uji) | **${primaryValue}** |
 | Cross-validation | ${report.datasetInfo.testRows} baris uji · ${config.cvFolds}-fold |
 | Dibuat | ${new Date().toLocaleString("id-ID")} |
@@ -763,7 +781,7 @@ function buildComparisonCsv(report: TrainingReport): string {
 }
 
 function buildImportanceCsv(report: TrainingReport): string {
-  const best = report.models.find((model) => model.key === report.bestKey);
+  const best = report.models.find((model) => model.key === (report.outputKey ?? report.bestKey));
   const rows = (best?.featureImportance ?? []).map((item) => [item.name, item.value]);
   return buildCsv(["feature", "relative_importance"], rows);
 }
@@ -782,7 +800,7 @@ function buildAnalysisJson(input: ProjectFilesInput): string {
         task: report.task,
       },
       config,
-      bestModel: report.bestKey,
+      bestModel: (report.outputKey ?? report.bestKey),
       models: report.models.map((model) => ({
         key: model.key,
         name: model.name,
@@ -801,7 +819,7 @@ function buildAnalysisJson(input: ProjectFilesInput): string {
 function buildModelCard(input: ProjectFilesInput): string {
   const { report, config, dataset } = input;
   const models = successfulModels(report);
-  const best = models.find((model) => model.key === report.bestKey) ?? models[0];
+  const best = models.find((model) => model.key === (report.outputKey ?? report.bestKey)) ?? models[0];
   const metric = report.task === "classification" ? "F1-score weighted" : "R²";
   return `# Model Card — AutoML Studio
 
@@ -811,7 +829,7 @@ function buildModelCard(input: ProjectFilesInput): string {
 - **Task:** ${report.task}
 - **Target:** \`${report.target}\`
 - **Fitur:** ${report.features.map((feature) => `\`${feature}\``).join(", ")}
-- **Model terbaik:** ${best?.name ?? report.bestKey} (\`${report.bestKey}\`)
+- **Model terbaik:** ${best?.name ?? (report.outputKey ?? report.bestKey)} (\`${(report.outputKey ?? report.bestKey)}\`)
 - **Metrik pemilihan:** ${metric}; model terbaik dipilih dari pembagian data uji yang sama.
 - **Random state:** 42
 - **Versi app:** AutoML Studio 1.0.0
@@ -830,7 +848,7 @@ ${best?.metrics.overfitWarning ? `\n> Peringatan: ${best.metrics.overfitWarning}
 - cv_folds: ${config.cvFolds}
 - optimize: ${config.optimize}
 - algorithms: ${config.algorithms.join(", ")}
-- model terbaik key: ${report.bestKey}
+- model terbaik key: ${(report.outputKey ?? report.bestKey)}
 
 ## Preprocessing
 - numeric: ${report.preprocessing.numeric.join(", ") || "—"}
@@ -868,7 +886,7 @@ ${[...report.warnings, ...report.preprocessing.notes].map((warning) => `- ${warn
 function buildManifest(input: ProjectFilesInput): string {
   const { report, config, dataset } = input;
   const models = successfulModels(report);
-  const best = models.find((model) => model.key === report.bestKey) ?? models[0];
+  const best = models.find((model) => model.key === (report.outputKey ?? report.bestKey)) ?? models[0];
   return JSON.stringify(
     {
       schemaVersion: 1,
@@ -891,8 +909,8 @@ function buildManifest(input: ProjectFilesInput): string {
       randomState: 42,
       scikitLearn: { required: ">=1.8", browserBuild: "1.8.0", pythonBrowser: "3.14.2" },
       bestModel: {
-        key: report.bestKey,
-        name: best?.name ?? report.bestKey,
+        key: (report.outputKey ?? report.bestKey),
+        name: best?.name ?? (report.outputKey ?? report.bestKey),
         family: best?.algorithmFamily ?? null,
         hyperparameters: best?.hyperparameters ?? {},
         metrics: best?.metrics ?? {},
@@ -932,6 +950,9 @@ function buildManifest(input: ProjectFilesInput): string {
 
 export function buildProjectFiles(input: ProjectFilesInput): ProjectFile[] {
   const { dataset, report } = input;
+  if (report.task === "clustering") {
+    return buildClusteringProjectFiles(input);
+  }
   const files: ProjectFile[] = [
     { name: "train_model.py", content: buildTrainScript(input) },
     { name: "predict_model.py", content: buildPredictScript(input) },
@@ -959,5 +980,6 @@ export function buildProjectFiles(input: ProjectFilesInput): ProjectFile[] {
 
 export function projectBaseName(input: ProjectFilesInput): string {
   const datasetName = input.dataset.fileName.replace(/\.[^.]+$/, "");
-  return `automl-${slugify(datasetName) || "hasil"}`;
+  const suffix = input.report.task === "clustering" ? "-clustering" : "";
+  return `automl-${slugify(datasetName) || "hasil"}${suffix}`;
 }

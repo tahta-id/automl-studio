@@ -61,6 +61,7 @@ export function ConfigStep() {
   const setTestSize = useStudioStore((state) => state.setTestSize);
   const setCvFolds = useStudioStore((state) => state.setCvFolds);
   const setOptimize = useStudioStore((state) => state.setOptimize);
+  const setNClusters = useStudioStore((state) => state.setNClusters);
   const toggleAlgorithm = useStudioStore((state) => state.toggleAlgorithm);
   const setAllAlgorithms = useStudioStore((state) => state.setAllAlgorithms);
   const ensureEngine = useStudioStore((state) => state.ensureEngine);
@@ -88,6 +89,7 @@ export function ConfigStep() {
 
   const algorithms = algorithmsForTask(config.task);
   const targetMeta = dataset.meta.find((column) => column.name === config.target);
+  const isClustering = config.task === "clustering";
   const recommendation = suggestConfig(dataset, config.target);
   const recommendedSet = useMemo(() => new Set(recommendation.features), [recommendation.features]);
   const candidates = dataset.meta.filter(
@@ -98,8 +100,10 @@ export function ConfigStep() {
   );
   const selectedSet = new Set(config.features);
   const numericTargetIssue = config.task === "regression" && targetMeta?.kind !== "numeric";
+  const targetReady = isClustering || Boolean(config.target);
   const trainDisabled =
     config.features.length === 0 ||
+    !targetReady ||
     numericTargetIssue ||
     dataset.rowCount < 18 ||
     trainingStatus === "running";
@@ -147,67 +151,100 @@ export function ConfigStep() {
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-50 text-brand-600">
                 <Target className="h-3.5 w-3.5" />
               </span>
-              <h2 className="text-sm font-extrabold text-ink-900">Apa yang ingin diprediksi?</h2>
+              <h2 className="text-sm font-extrabold text-ink-900">
+                {isClustering ? "Apa yang ingin dikelompokkan?" : "Apa yang ingin diprediksi?"}
+              </h2>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-              <div>
-                <label htmlFor="target" className="label mb-1.5 block text-xs">
-                  Kolom target
-                </label>
-                <div className="relative">
-                  <select
-                    id="target"
-                    className="input appearance-none pr-9"
-                    value={config.target}
-                    onChange={(event) => setTarget(event.target.value)}
-                  >
-                    {dataset.meta
-                      .filter((column) => column.kind !== "empty")
-                      .map((column) => (
-                        <option key={column.name} value={column.name}>
-                          {column.name} ({KIND_STYLES[column.kind].label})
-                        </option>
-                      ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
+            <div className="mt-4 space-y-3">
+              {!isClustering && (
+                <div>
+                  <label htmlFor="target" className="label mb-1.5 block text-xs">
+                    Kolom target
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="target"
+                      className="input appearance-none pr-9"
+                      value={config.target}
+                      onChange={(event) => setTarget(event.target.value)}
+                    >
+                      {dataset.meta
+                        .filter((column) => column.kind !== "empty")
+                        .map((column) => (
+                          <option key={column.name} value={column.name}>
+                            {column.name} ({KIND_STYLES[column.kind].label})
+                          </option>
+                        ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
+                  </div>
                 </div>
-              </div>
+              )}
               <div>
                 <span className="label mb-1.5 block text-xs">Jenis tugas</span>
-                <div className="flex rounded-xl border border-ink-200 bg-ink-50 p-1">
-                  {(["classification", "regression"] as const).map((task) => (
+                <div className="grid grid-cols-3 rounded-xl border border-ink-200 bg-ink-50 p-1">
+                  {(["classification", "regression", "clustering"] as const).map((task) => (
                     <button
                       key={task}
                       type="button"
                       onClick={() => setTask(task)}
                       className={cn(
-                        "h-9 rounded-lg px-3 text-[11px] font-bold transition",
+                        "h-9 rounded-lg px-2 text-[10px] font-bold transition",
                         config.task === task
                           ? "bg-white text-ink-900 shadow-sm"
                           : "text-ink-500 hover:text-ink-800",
                       )}
                     >
-                      {task === "classification" ? "Klasifikasi" : "Regresi"}
+                      {task === "classification" ? "Klasifikasi" : task === "regression" ? "Regresi" : "Clustering"}
                     </button>
                   ))}
                 </div>
               </div>
+              {isClustering && (
+                <div>
+                  <label htmlFor="n-clusters" className="label mb-1.5 block text-xs">
+                    Jumlah cluster (k)
+                  </label>
+                  <input
+                    id="n-clusters"
+                    type="number"
+                    min={2}
+                    max={50}
+                    step={1}
+                    value={config.nClusters ?? 3}
+                    onChange={(event) => setNClusters(Number(event.target.value))}
+                    className="input h-10"
+                  />
+                  <p className="mt-1 text-[10px] text-ink-500">
+                    Dipakai K-Means, MiniBatchKMeans, Agglomerative, Spectral, BIRCH, GMM. DBSCAN/HDBSCAN/OPTICS/MeanShift/Affinity menemukan cluster sendiri. k dibatasi agar valid.
+                  </p>
+                </div>
+              )}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] text-ink-500">
-              <Info className="h-3 w-3 text-brand-500" />
-              {targetMeta?.kind === "numeric" && targetMeta.unique > 15 ? (
-                <span>Target berupa angka kontinu, cocok untuk regresi.</span>
-              ) : (
-                <span>Target berupa kelas/kategori, cocok untuk klasifikasi.</span>
-              )}
-              {targetMeta && (
-                <span className="text-ink-400">
-                  · {targetMeta.unique.toLocaleString("id-ID")} nilai unik ·{" "}
-                  {formatPercent(targetMeta.missing / dataset.rowCount)} kosong
-                </span>
-              )}
-            </div>
+            {!isClustering && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] text-ink-500">
+                <Info className="h-3 w-3 text-brand-500" />
+                {targetMeta?.kind === "numeric" && targetMeta.unique > 15 ? (
+                  <span>Target berupa angka kontinu, cocok untuk regresi.</span>
+                ) : (
+                  <span>Target berupa kelas/kategori, cocok untuk klasifikasi.</span>
+                )}
+                {targetMeta && (
+                  <span className="text-ink-400">
+                    · {targetMeta.unique.toLocaleString("id-ID")} nilai unik ·{" "}
+                    {formatPercent(targetMeta.missing / dataset.rowCount)} kosong
+                  </span>
+                )}
+              </div>
+            )}
+
+            {isClustering && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-[11px] text-sky-800">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                Clustering tidak membutuhkan kolom target. Pilih fitur numerik/kategorikal; kosong otomatis diimputasi + di-encode + discale. Silhouette/Davies-Bouldin/Calinski-Harabasz dievaluasi jika cluster valid.
+              </div>
+            )}
 
             {numericTargetIssue && (
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11px] text-rose-700">
@@ -382,7 +419,7 @@ export function ConfigStep() {
                 </table>
               </div>
               <div className="border-t border-ink-100 px-5 py-2 text-[9px] text-ink-400">
-                Menampilkan 6 baris pertama. Kolom ★ adalah target.
+                Menampilkan 6 baris pertama.{!isClustering ? " Kolom ★ adalah target." : " Tidak ada kolom target pada clustering."}
               </div>
             </details>
           </section>
@@ -588,6 +625,8 @@ export function ConfigStep() {
               <p className="mt-3 rounded-lg bg-rose-50 px-2.5 py-2 text-[9.5px] font-medium text-rose-700">
                 {config.features.length === 0
                   ? "Pilih minimal satu fitur."
+                  : !targetReady
+                    ? "Pilih kolom target."
                   : numericTargetIssue
                     ? "Target regresi harus berupa angka."
                     : dataset.rowCount < 18

@@ -154,6 +154,11 @@ input[type="range"] {
   outline: none;
 }
 
+input[type="range"]:focus-visible {
+  outline: 3px solid #4f46e5;
+  outline-offset: 4px;
+}
+
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
@@ -174,6 +179,59 @@ input[type="range"]::-moz-range-thumb {
   border: 3px solid #fff;
   box-shadow: 0 1px 6px rgba(79, 70, 229, 0.45);
   cursor: pointer;
+}
+
+.prose-doc h3,
+.prose-doc h4 {
+  color: #0f172a;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.prose-doc h3 {
+  font-size: 1rem;
+  margin-top: 1.5rem;
+}
+
+.prose-doc h4 {
+  font-size: 0.875rem;
+  margin-top: 1rem;
+}
+
+.prose-doc a {
+  color: #4338ca;
+  font-weight: 600;
+}
+
+.prose-doc a:hover {
+  color: #312e81;
+}
+
+.prose-doc code {
+  border-radius: 0.3rem;
+  background: #eef2ff;
+  color: #312e81;
+  padding: 0.1rem 0.3rem;
+}
+
+.prose-doc pre {
+  overflow-x: auto;
+  border-radius: 1rem;
+  background: #0b1120;
+  color: #e2e8f0;
+  padding: 1rem;
+}
+
+.prose-doc pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.dark .prose-doc h3,
+.dark .prose-doc h4,
+.dark .prose-doc a {
+  color: #e0e7ff;
 }
 
 @media print {

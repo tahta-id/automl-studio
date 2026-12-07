@@ -1,10 +1,12 @@
 # AutoML Studio
 
 **No-code machine learning langsung di browser.** Unggah dataset CSV/XLSX, bandingkan
-18 algoritma klasifikasi & regresi secara otomatis, lakukan prediksi manual, lalu
-unduh **kode Python siap jalan**, **model `.joblib`**, **prediksi CSV**, dan **laporan
-PDF multi-halaman**. Seluruh pemrosesan berjalan di perangkat Anda — tidak ada
-backend, tidak ada unggahan data ke server.
+**97 algoritma** klasifikasi, regresi + clustering secara otomatis
+(**39 klasifikasi + 46 regresi + 12 clustering**), lakukan prediksi manual atau
+cluster assignment, lalu unduh **kode Python siap jalan**, **model `.joblib`**,
+**prediksi CSV / clustering assignments**, **dataset + processed data output**, dan **laporan PDF multi-halaman**.
+Seluruh pemrosesan berjalan di perangkat Anda — tidak ada backend, tidak ada
+unggahan data ke server.
 
 > Bahasa antarmuka: **Bahasa Indonesia**.
 
@@ -15,12 +17,19 @@ backend, tidak ada unggahan data ke server.
 - 🔒 **Privasi utama** — data Anda tidak pernah meninggalkan perangkat. Tidak ada
   server, tidak ada telemetry data, tidak ada antrean cloud.
 - 🧠 **AutoML nyata** — mesin scikit-learn (1.8.0) via Pyodide WebAssembly di Web Worker.
-  - Klasifikasi (8 model): Logistic Regression, Decision Tree, Random Forest,
-    Histogram Gradient Boosting, Support Vector Machine, K-Nearest Neighbors, Naive Bayes,
-    Extra Trees.
-  - Regresi (10 model): Linear Regression, Ridge, Lasso Regression, ElasticNet Regression,
-    Decision Tree Regressor, Random Forest Regressor, Extra Trees Regressor,
-    Histogram Gradient Boosting Regressor, SVR, K-Nearest Neighbors Regressor.
+  - Klasifikasi (39 model): Logistic Regression; Decision Tree; Random Forest; Gradient Boosting;
+    SVM; KNN; Naive Bayes (Gaussian/Bernoulli/Multinomial/Complement); LDA/QDA; Ridge/Logistic CV;
+    SGD; Perceptron; Passive Aggressive; LinearSVC; NuSVC; Nearest Centroid; Radius Neighbors;
+    Gaussian Process; MLP; Extra Tree/Extra Trees; scikit-learn Gradient Boosting; AdaBoost; Bagging;
+    Voting; Stacking; One-vs-Rest/One-vs-One/Output-Code; Calibrated; Self-Training; Label Propagation;
+    Label Spreading; Dummy.
+  - Clustering (12 model): KMeans; MiniBatchKMeans; BisectingKMeans; DBSCAN; HDBSCAN; OPTICS;
+    MeanShift; Agglomerative; Spectral; BIRCH; GaussianMixture; AffinityPropagation.
+  - Regresi (46 model): Linear; Ridge + CV; Lasso + CV + LARS + LARS-CV + LARS-IC; ElasticNet + CV;
+    LARS + CV; Orthogonal Matching Pursuit + CV; Bayesian Ridge; ARD; Huber; RANSAC; Theil-Sen;
+    Passive Aggressive; SGD; Poisson; Gamma; Tweedie; Quantile; Kernel Ridge; SVR; NuSVR; LinearSVR;
+    Decision Tree; Random Forest; Extra Tree/Extra Trees; Gradient Boosting; scikit-learn Gradient Boosting;
+    AdaBoost; Bagging; Voting; Stacking; Gaussian Process; MLP; KNN; Radius Neighbors; CCA; PLS; Dummy.
 - 🧹 **Preprocessing otomatis** — deteksi tipe kolom, imputasi median/modus,
   one-hot encoding kategori, `StandardScaler`, pembersihan missing value, dan
   penanganan kelas langka.
@@ -124,7 +133,7 @@ app/                  Next.js App Router (landing + /studio)
 components/           UI (landing, studio, ui primitives)
 lib/
   automl_core...      (di public/py) mesin ML Python
-  algorithms.ts       katalog 18 algoritma
+  algorithms.ts       katalog 97 algoritma klasifikasi + regresi + clustering
   data.ts             parsing CSV/XLSX, inferensi kolom, rekomendasi konfigurasi
   ml-client.ts        klien worker Pyodide
   store.ts            state Zustand alur kerja
@@ -213,7 +222,14 @@ tidak dipush; **tidak ada server menerima data**; Pyodide + paket hanya diunduh 
 Worker bersifat modul, jadi `.js` harus disajikan `text/javascript`, dan `automl_core.py`
 sebagai teks.
 
-## Privasi & Lisensi
+## Privasi, Kontribusi & Lisensi
 
 Data diproses lokal di browser; mesin Pyodide + paket dimuat dari CDN. Tidak ada
-backend atau penyimpanan server. Sampel dataset untuk demo.
+backend aplikasi atau penyimpanan server data. Sampel dataset untuk demo.
+Lihat halaman `/privacy`, `/docs`, `/examples`, `/changelog`, `/contributing`, `CONTRIBUTING.md`,
+`SECURITY.md`, `CHANGELOG.md`, dan `CODE_OF_CONDUCT.md`.
+
+**License status:** pemeriksaan repo saat ini belum menemukan `LICENSE`. Pemilik harus memilih
+license + copyright sebelum klaim open source, redistribusi, kontribusi eksternal, atau reuse
+disetujui. `package.json` `"private": true` bukan license. Jangan asumsikan MIT/Apache-2.0 tanpa
+keputusan pemilik.

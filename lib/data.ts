@@ -424,6 +424,7 @@ export function recommendedConfig(
     cvFolds: dataset.rowCount < 1000 ? 5 : 3,
     optimize: false,
     algorithms: [],
+    nClusters: 3,
     warnings: suggestion.warnings,
   };
 }

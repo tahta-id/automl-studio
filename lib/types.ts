@@ -1,4 +1,4 @@
-export type TaskType = "classification" | "regression";
+export type TaskType = "classification" | "regression" | "clustering";
 
 export type ColumnKind = "numeric" | "categorical" | "datetime" | "empty";
 
@@ -39,6 +39,8 @@ export interface DatasetConfig {
   cvFolds: number;
   optimize: boolean;
   algorithms: string[];
+  /** Number of clusters for clustering; ignored for classification/regression. */
+  nClusters?: number;
 }
 
 export interface ClassDistributionItem {
@@ -95,6 +97,14 @@ export interface ModelMetrics {
   mape?: number | null;
   cvScore?: number | null;
   cvStd?: number | null;
+  /** Clustering metrics */
+  silhouette?: number | null;
+  daviesBouldin?: number | null;
+  calinskiHarabasz?: number | null;
+  nClusters?: number | null;
+  noisePoints?: number | null;
+  inertia?: number | null;
+  clusterSizes?: Record<string, number> | null;
 }
 
 export interface CalibrationBin {
@@ -136,6 +146,9 @@ export interface ModelResult {
   featureImportance?: FeatureImportanceItem[];
   hyperparameters?: Record<string, unknown>;
   algorithmFamily?: string;
+  /** Processed test features produced by scikit-learn preprocessing, with processed__ column names. */
+  processedColumns?: string[] | null;
+  processedRows?: (number | null)[][] | null;
 }
 
 export interface TrainingReport {
@@ -144,6 +157,8 @@ export interface TrainingReport {
   features: string[];
   models: ModelResult[];
   bestKey: string;
+  /** Selected output model; defaults to automatic best model. */
+  outputKey?: string;
   datasetInfo: DatasetInfo;
   preprocessing: PreprocessingInfo;
   durationSeconds: number;
@@ -162,6 +177,10 @@ export interface PredictionResult {
   value: string | number;
   probabilities?: ClassProbability[];
   confidence?: number;
+  /** Assigned cluster id for clustering predictions. */
+  cluster?: number;
+  /** Nearest/assigned cluster size when available. */
+  clusterSize?: number;
 }
 
 export interface ManualPrediction {

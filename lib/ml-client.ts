@@ -36,6 +36,8 @@ export interface ModelTrainingOutput {
   hyperparameters: Record<string, unknown>;
   cvFolds: number;
   notes: string[];
+  processedColumns?: string[] | null;
+  processedRows?: (number | null)[][] | null;
 }
 
 export interface FinalizeOutput {
@@ -208,6 +210,12 @@ class MLClient {
   async exportPredictionsCsv(): Promise<string> {
     if (!this.ready) await this.init();
     const result = await this.request<{ csv: string }>("export_predictions");
+    return result.csv;
+  }
+
+  async exportProcessedCsv(): Promise<string> {
+    if (!this.ready) await this.init();
+    const result = await this.request<{ csv: string }>("export_processed");
     return result.csv;
   }
 

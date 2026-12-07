@@ -25,7 +25,7 @@ export function Logo({ className, compact = false }: { className?: string; compa
           <span className="text-[15px] font-extrabold tracking-tight text-ink-900">
             AutoML<span className="text-brand-600"> Studio</span>
           </span>
-          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-ink-400">
+          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-ink-500">
             no-code ml
           </span>
         </span>
