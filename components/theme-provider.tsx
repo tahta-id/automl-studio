@@ -9,7 +9,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { THEME_STORAGE_KEY, type ResolvedTheme, type ThemeMode } from "@/lib/theme";
+import {
+  PORTFOLIO_THEME_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  type ResolvedTheme,
+  type ThemeMode,
+} from "@/lib/theme";
 
 interface ThemeContextValue {
   mode: ThemeMode;
@@ -21,14 +26,18 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+function readThemeMode(key: string): ThemeMode | null {
+  try {
+    const value = window.localStorage.getItem(key);
+    return value === "light" || value === "dark" || value === "system" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 function readStoredMode(): ThemeMode {
   if (typeof window === "undefined") return "system";
-  try {
-    const value = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return value === "light" || value === "dark" || value === "system" ? value : "system";
-  } catch {
-    return "system";
-  }
+  return readThemeMode(PORTFOLIO_THEME_STORAGE_KEY) ?? readThemeMode(THEME_STORAGE_KEY) ?? "system";
 }
 
 function subscribeSystemTheme(callback: () => void): () => void {
@@ -51,7 +60,7 @@ function applyTheme(mode: ThemeMode, resolved: ResolvedTheme) {
   root.dataset.resolvedTheme = resolved;
   root.style.colorScheme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", resolved === "dark" ? "#020617" : "#4f46e5");
+  if (meta) meta.setAttribute("content", resolved === "dark" ? "#0C0F16" : "#F7F8FC");
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -74,6 +83,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    function syncStoredMode(event: StorageEvent) {
+      if (event.key !== PORTFOLIO_THEME_STORAGE_KEY && event.key !== THEME_STORAGE_KEY) return;
+      setModeState(readStoredMode());
+    }
+
+    window.addEventListener("storage", syncStoredMode);
+    return () => window.removeEventListener("storage", syncStoredMode);
+  }, []);
+
+  useEffect(() => {
     if (!mounted) return;
     applyTheme(mode, resolvedTheme);
   }, [mounted, mode, resolvedTheme]);
@@ -82,6 +101,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setModeState(next);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      window.localStorage.setItem(PORTFOLIO_THEME_STORAGE_KEY, next);
     } catch {
       /* storage can be unavailable; ignore */
     }

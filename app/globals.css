@@ -258,11 +258,11 @@ input[type="range"]::-moz-range-thumb {
    - Tidak membalik blok gelap (bg-ink-900/950) atau teks putih.
    ============================================================ */
 .dark {
-  --background: #020617;
-  --foreground: #f8fafc;
-  --brand: #818cf8;
-  --brand-soft: rgba(99, 102, 241, 0.16);
-  --border: #1e293b;
+  --background: #0C0F16;
+  --foreground: #E7EBF3;
+  --brand: #9D8CFF;
+  --brand-soft: rgba(157, 140, 255, 0.16);
+  --border: #262E3E;
   color-scheme: dark;
 }
 
@@ -275,34 +275,34 @@ input[type="range"]::-moz-range-thumb {
 /* Surface / kartu */
 .dark .surface,
 .dark .surface-muted {
-  border-color: #1e293b;
-  background-color: #0f172a;
+  border-color: #262E3E;
+  background-color: #141925;
 }
 
 .dark .bg-white {
-  background-color: #0f172a;
+  background-color: #141925;
 }
 
 .dark .bg-ink-50 {
-  background-color: #0f172a;
+  background-color: #141925;
 }
 
 .dark .bg-ink-100 {
-  background-color: #1e293b;
+  background-color: #1B2230;
 }
 
 .dark .bg-ink-200 {
-  background-color: #334155;
+  background-color: #36405A;
 }
 
 /* Teks ink: pastikan kontras terbalik di dark, bukan tetap gelap */
 .dark .text-ink-950 { color: #ffffff; }
-.dark .text-ink-900 { color: #f8fafc; }
-.dark .text-ink-800 { color: #e2e8f0; }
-.dark .text-ink-700 { color: #cbd5e1; }
-.dark .text-ink-600 { color: #cbd5e1; }
-.dark .text-ink-500 { color: #94a3b8; }
-.dark .text-ink-400 { color: #94a3b8; }
+.dark .text-ink-900 { color: #E7EBF3; }
+.dark .text-ink-800 { color: #E7EBF3; }
+.dark .text-ink-700 { color: #C4CBD9; }
+.dark .text-ink-600 { color: #C4CBD9; }
+.dark .text-ink-500 { color: #9AA4B8; }
+.dark .text-ink-400 { color: #9AA4B8; }
 
 /* Teks aksen: lebih cerah di dark */
 .dark .text-brand-600,
@@ -357,7 +357,7 @@ input[type="range"]::-moz-range-thumb {
 .dark .border-ink-50,
 .dark .border-ink-100,
 .dark .border-ink-200,
-.dark .border-ink-300 { border-color: #334155; }
+.dark .border-ink-300 { border-color: #262E3E; }
 
 .dark .border-brand-100,
 .dark .border-brand-200 { border-color: rgba(129, 140, 248, 0.3); }
@@ -371,16 +371,16 @@ input[type="range"]::-moz-range-thumb {
 .dark .border-violet-100 { border-color: rgba(167, 139, 250, 0.3); }
 
 /* Komponen */
-.dark .label { color: #e2e8f0; }
+.dark .label { color: #E7EBF3; }
 
 .dark .input {
-  border-color: #334155;
-  background-color: #020617;
-  color: #f8fafc;
+  border-color: #262E3E;
+  background-color: #0C0F16;
+  color: #E7EBF3;
 }
 
-.dark .input::placeholder { color: #64748b; }
-.dark .input:disabled { background-color: #1e293b; color: #94a3b8; }
+.dark .input::placeholder { color: #9AA4B8; }
+.dark .input:disabled { background-color: #1B2230; color: #9AA4B8; }
 
 .dark .eyebrow {
   border-color: rgba(129, 140, 248, 0.3);
@@ -391,27 +391,27 @@ input[type="range"]::-moz-range-thumb {
 .dark .link-underline { color: #cbd5e1; }
 .dark .link-underline:hover { color: #a5b4fc; }
 
-.dark .table-clean th { color: #94a3b8; }
+.dark .table-clean th { color: #9AA4B8; }
 .dark .table-clean td {
-  border-color: #1e293b;
-  color: #cbd5e1;
+  border-color: #262E3E;
+  color: #C4CBD9;
 }
 
 .dark ::selection {
-  background: rgba(99, 102, 241, 0.4);
-  color: #f8fafc;
+  background: rgba(157, 140, 255, 0.4);
+  color: #E7EBF3;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #475569;
-  border: 3px solid #020617;
+  background: #36405A;
+  border: 3px solid #0C0F16;
 }
 
-.dark ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #9AA4B8; }
 
-.dark input[type="range"] { background: #334155; }
-.dark input[type="range"]::-webkit-slider-thumb { border: 3px solid #020617; }
-.dark input[type="range"]::-moz-range-thumb { border: 3px solid #020617; }
+.dark input[type="range"] { background: #262E3E; }
+.dark input[type="range"]::-webkit-slider-thumb { border: 3px solid #0C0F16; }
+.dark input[type="range"]::-moz-range-thumb { border: 3px solid #0C0F16; }
 
 @media print {
   .dark,
@@ -425,16 +425,16 @@ input[type="range"]::-moz-range-thumb {
 /* Varian opacity agar header/translucent tidak tetap putih di dark */
 .dark .bg-ink-50\/50,
 .dark .bg-ink-50\/70,
-.dark .bg-ink-50\/80 { background-color: rgba(15, 23, 42, 0.85); }
+.dark .bg-ink-50\/80 { background-color: rgba(8, 10, 16, 0.88); }
 
 .dark .bg-ink-100\/50,
 .dark .bg-ink-100\/70,
-.dark .bg-ink-100\/80 { background-color: rgba(30, 41, 59, 0.8); }
+.dark .bg-ink-100\/80 { background-color: rgba(27, 34, 48, 0.8); }
 
 .dark .bg-white\/50 { background-color: rgba(15, 23, 42, 0.5); }
 .dark .bg-white\/60 { background-color: rgba(15, 23, 42, 0.6); }
 .dark .bg-white\/70 { background-color: rgba(15, 23, 42, 0.7); }
-.dark .bg-white\/80 { background-color: rgba(15, 23, 42, 0.8); }
+.dark .bg-white\/80 { background-color: rgba(8, 10, 16, 0.88); }
 .dark .bg-white\/90 { background-color: rgba(15, 23, 42, 0.9); }
 .dark .bg-white\/95 { background-color: rgba(15, 23, 42, 0.95); }
 
@@ -444,9 +444,16 @@ input[type="range"]::-moz-range-thumb {
 .dark .border-ink-200\/50,
 .dark .border-ink-200\/70,
 .dark .border-ink-200\/80,
-.dark .border-ink-200\/90 { border-color: #334155; }
+.dark .border-ink-200\/90 { border-color: #262E3E; }
 
-.dark .border-white\/70 { border-color: rgba(255, 255, 255, 0.12); }
+.dark .border-white\/70 { border-color: rgba(255, 255, 255, 0.08); }
+
+/* Header selalu pakai permukaan gelap portofolio, tidak pernah fallback putih. */
+.dark header.sticky {
+  background-color: #080A10;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  color: #E7EBF3;
+}
  
 
 /* Grafik Recharts ikut tema gelap: label sumbu, grid, garis, tooltip */
@@ -455,11 +462,11 @@ input[type="range"]::-moz-range-thumb {
 .dark .recharts-label { fill: #94a3b8; }
 .dark .recharts-cartesian-grid line,
 .dark .recharts-polar-grid line { stroke: #1e293b; }
-.dark .recharts-reference-line line { stroke: #334155; }
-.dark .recharts-tooltip-cursor { stroke: #334155; fill: rgba(148, 163, 184, 0.08); }
+.dark .recharts-reference-line line { stroke: #262E3E; }
+.dark .recharts-tooltip-cursor { stroke: #262E3E; fill: rgba(148, 163, 184, 0.08); }
 .dark .recharts-default-tooltip {
   background-color: #0f172a !important;
-  border-color: #334155 !important;
+  border-color: #262E3E !important;
   color: #e2e8f0 !important;
 }
 .dark .recharts-tooltip-item { color: #cbd5e1 !important; }

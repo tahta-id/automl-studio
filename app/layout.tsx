@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
-import { THEME_STORAGE_KEY } from "@/lib/theme";
+import { PORTFOLIO_THEME_STORAGE_KEY, THEME_STORAGE_KEY } from "@/lib/theme";
 import {
   canonicalUrl,
   canonicalUrlWithSlash,
@@ -81,7 +81,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#4f46e5",
+  themeColor: "#F7F8FC",
   width: "device-width",
   initialScale: 1,
 };
@@ -94,7 +94,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)};var m=window.localStorage.getItem(k);if(m!=="light"&&m!=="dark"&&m!=="system")m="system";var d=m==="dark"||(m==="system"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.dataset.theme=m;r.dataset.resolvedTheme=d?"dark":"light";r.style.colorScheme=d?"dark":"light";var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",d?"#020617":"#4f46e5");}catch(e){}})();`,
+            __html: `(function(){try{var k=${JSON.stringify(PORTFOLIO_THEME_STORAGE_KEY)};var legacy=${JSON.stringify(THEME_STORAGE_KEY)};var m=window.localStorage.getItem(k);if(m!=="light"&&m!=="dark"&&m!=="system")m=window.localStorage.getItem(legacy);if(m!=="light"&&m!=="dark"&&m!=="system")m="system";var d=m==="dark"||(m==="system"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.dataset.theme=m;r.dataset.resolvedTheme=d?"dark":"light";r.style.colorScheme=d?"dark":"light";var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",d?"#0C0F16":"#F7F8FC");}catch(e){}})();`,
           }}
         />
       </head>

@@ -53,7 +53,7 @@ unggahan data ke server.
 - 📱 **Responsif** — teruji di desktop & mobile, keyboard, reduced-motion.
 - 🌗 **Tema Terang / Gelap / Sistem** — tombol tema di header; `Sistem` mengikuti
   `prefers-color-scheme` perangkat, warna teks/kontras menyesuaikan; pilihan disimpan
-  lokal (`localStorage`, key `automl-studio-theme`), anti flash, reload mengingat pilihan.
+  lokal (`localStorage`, key `tahta-id-portfolio-theme`; fallback + sinkronisasi `automl-studio-theme`; portofolio memakai key yang sama), anti flash, reload mengingat pilihan.
 - 🌐 **Static export** — hasil build `out/` bisa di-host di mana saja
   (GitHub Pages, Netlify, Vercel, S3, …).
 

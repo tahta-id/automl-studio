@@ -49,7 +49,7 @@ export default function PrivacyPage() {
       <DocSection title="Penyimpanan lokal + cache + retention">
         <DocList
           items={[
-            "localStorage: key `automl-studio-theme`, nilai `light`, `dark`, atau `system`; hanya preferensi tema di source aplikasi.",
+            "localStorage: key `automl-studio-theme` + `tahta-id-portfolio-theme`, nilai `light`, `dark`, atau `system`; hanya preferensi tema; key kedua dipakai bersama portofolio.",
             "Browser cache dapat menyimpan runtime/library + website assets; penghapusan cache browser dapat membersihkan; cache provider terpisah.",
             "Dataset, model, prediksi, report session tidak disimpan di server; hilang saat tab ditutup/reload/reset/engine idle sesuai session.",
             "File yang kamu unduh + file export tetap di lokasi download kamu; siapa pun dengan akses ke file tersebut dapat membacanya.",
