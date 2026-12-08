@@ -442,6 +442,7 @@ input[type="range"]::-moz-range-thumb {
 .dark .border-ink-100\/70,
 .dark .border-ink-100\/80,
 .dark .border-ink-200\/50,
+.dark .border-ink-200\/60,
 .dark .border-ink-200\/70,
 .dark .border-ink-200\/80,
 .dark .border-ink-200\/90 { border-color: #262E3E; }
@@ -453,6 +454,28 @@ input[type="range"]::-moz-range-thumb {
   background-color: #080A10;
   border-bottom-color: rgba(255, 255, 255, 0.08);
   color: #E7EBF3;
+}
+
+/* Container + gradient Tailwind yang bawaannya terang perlu override eksplisit di dark. */
+.dark .bg-ink-50\/60 { background-color: rgba(8, 10, 16, 0.88); }
+.dark .bg-ink-50\/85 { background-color: rgba(8, 10, 16, 0.92); }
+.dark .bg-brand-50\/50 { background-color: rgba(157, 140, 255, 0.12); }
+.dark .bg-brand-50\/80 { background-color: rgba(157, 140, 255, 0.14); }
+
+.dark .bg-gradient-to-b.from-brand-50\/80.to-white {
+  background-image: linear-gradient(to bottom, rgba(157, 140, 255, 0.14), #141925);
+}
+.dark .bg-gradient-to-b.from-sky-50\/80.to-white {
+  background-image: linear-gradient(to bottom, rgba(52, 224, 196, 0.12), #141925);
+}
+.dark .bg-gradient-to-br.from-emerald-50.via-white.to-brand-50\/50 {
+  background-image: linear-gradient(to bottom right, rgba(52, 224, 196, 0.12), #141925, rgba(157, 140, 255, 0.14));
+}
+.dark .bg-gradient-to-br.from-brand-100\/70.via-white.to-sky-100\/70 {
+  background-image: linear-gradient(to bottom right, rgba(157, 140, 255, 0.12), #141925, rgba(52, 224, 196, 0.1));
+}
+.dark .bg-gradient-to-tr.from-white\/0.via-white\/20.to-white\/0 {
+  background-image: linear-gradient(to top right, rgba(157, 140, 255, 0), rgba(157, 140, 255, 0.12), rgba(157, 140, 255, 0));
 }
  
 
